@@ -9,7 +9,7 @@ import commercial_mail_draft_v1 as mail
 class SenderLaneTests(unittest.TestCase):
     def test_explicit_routes(self):
         self.assertEqual(mail.lane_from("TF")[1], "hello@trustfield.ca")
-        self.assertEqual(mail.lane_from("NF")[1], "operation@noetfield.com")
+        self.assertEqual(mail.lane_from("NF")[1], "operations@noetfield.com")
         self.assertEqual(mail.lane_from("NW1")[1], "operations@noetfield.com")
 
     def test_no_implicit_sender(self):
