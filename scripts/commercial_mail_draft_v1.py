@@ -39,8 +39,10 @@ PERSONAL_FROM_SUFFIXES = (
 
 
 def lane_from(lane: str) -> tuple[str, str]:
-    key = str(lane or "AB1").strip().upper()
-    return LANE_FROM.get(key, LANE_FROM["AB1"])
+    key = str(lane or "").strip().upper()
+    if key not in LANE_FROM:
+        raise SystemExit(f"FAIL: unknown commercial lane {key!r}; resolve the original venture sender explicitly")
+    return LANE_FROM[key]
 
 
 def _escape_apple(s: str) -> str:
@@ -119,6 +121,8 @@ def assert_official_from_configured(from_email: str, *, lane: str = "") -> str:
             f"FAIL: personal email cannot send commercial outbound ({from_addr}).\n"
             f"  Use {official} ({name}) — SOURCEA_COMMERCIAL_SENDER_LOCKED_v1.md"
         )
+    if lane and from_addr != lane_from(lane)[1]:
+        raise SystemExit(f"FAIL: sender does not match declared commercial lane {lane}")
     if from_addr not in OFFICIAL_FROM:
         raise SystemExit(
             f"FAIL: {from_addr} is not a locked commercial sender.\n"
