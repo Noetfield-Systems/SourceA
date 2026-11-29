@@ -11,14 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SINA = Path.home() / ".sina"
 BLOCKLIST = SINA / "founder-blocked-recipients-v1.json"
 GATE_DOC = ROOT / "data" / "commercial-mail-from-gate-v1.json"
-REQUIRED_W3_FROM = ("hello@trustfield.ca", "operation@noetfield.com")
+REQUIRED_W3_FROM = ("hello@trustfield.ca", "operations@noetfield.com")
 MAIL_APPLESCRIPT_ALLOWLIST = frozenset({"commercial_mail_draft_v1.py"})
 
 # SOURCEA_COMMERCIAL_SENDER_LOCKED_v1.md
 LANE_FROM: dict[str, tuple[str, str]] = {
     "AB1": ("SourceA", "hello@sourcea.app"),
     "NW1": ("Noetfield Systems Inc.", "operations@noetfield.com"),
-    "NF": ("Noetfield", "operation@noetfield.com"),
+    "NF": ("Noetfield Systems Inc.", "operations@noetfield.com"),
     "AEG": ("SourceA", "hello@sourcea.app"),
     "TF": ("TrustField Technologies", "hello@trustfield.ca"),
 }
