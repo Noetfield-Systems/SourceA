@@ -103,6 +103,9 @@ jobs:
           (cd cloud/workers/sourcea-executive-governor-v1 && npx --yes wrangler@4 deploy --dry-run --outdir /tmp/sourcea-governor-dry)
           (cd cloud/workers/sourcea-graph-studio-v1 && npx --yes wrangler@4 deploy --dry-run --outdir /tmp/sourcea-graph-dry)
 
+      - name: Prompt Forge continuity regression
+        run: python3 scripts/test_prompt_forge_continuity.py
+
       - name: Executor adapter focused tests
         run: |
           python3 -m pip install --disable-pip-version-check pytest
