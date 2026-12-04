@@ -310,7 +310,9 @@ class PromptForge:
                 prompt = _enforce_constraints(prompt)   # policy code wins
                 prompt += "\n\nORIGINAL USER OBJECTIVE (preserve; do not discard):\n" + text
                 used_llm = True
-            except Exception as e:                       # graceful fallback — always reliable
+            except Exception as e:                       # discard rejected model output
+                prompt = ""
+                used_llm = False
                 findings.append(Finding("note", "llm_fallback",
                                         f"LLM pass failed ({e.__class__.__name__}); used deterministic policy."))
 
