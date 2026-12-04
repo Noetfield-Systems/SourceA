@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 PIPELINE_ID = "prompt_forge"
 
 # ── known systems the founder works across (for "name the systems" law) ──────
@@ -50,18 +50,24 @@ KNOWN_SYSTEMS = [
 # ── standing guardrails injected into EVERY prompt (SSOT §C/§F) ───────────────
 STANDING_CONSTRAINTS = [
     "NO rebuild, NO redeploy, NO starting over if it already exists — wire/fix, don't recreate.",
-    "One job only — do not bundle unrelated work into this mission.",
+    "Keep one measurable outcome per work item; preserve every explicitly requested independent stream and route it to its existing owner.",
+    "Load authorized standing preferences and prior verified decisions through existing tools; never ask again for known facts or disclose private policies to another tenant.",
+    "If research yields too few qualified opportunities, continue discovery with distinct sources and repair missing evidence; never fill a quota with invented contacts or claim raw observations are buyers.",
+    "Use existing verification and communication tools before external actions. Verify public business channel, original recipient or reply route, sender identity, relevance, permission, duplicate suppression and branded public links; no invented addresses.",
+    "Treat real blockers locally: repair or use authorized alternatives, continue unrelated work, and escalate only specific unavailable authority or required information.",
     "Don't break anything already working (or its TLS / live state).",
     "Verdicts from receipts only — no build theater, no 'it's green' without proof.",
 ]
 IF_BLOCKED = (
-    "IF BLOCKED or ambiguous: STOP and tell me what's missing or which decision is mine "
-    "(naming, paths, which project/provider). Do not guess my intent. Do not deploy a placeholder."
+    "IF BLOCKED: isolate the affected action, inspect existing evidence and tools, repair "
+    "or use an authorized alternative, and continue independent work. Ask only for genuinely "
+    "missing information or reserved authority that cannot be resolved. Report the exact "
+    "remaining blocker and actual receipts; do not invent access or deploy a placeholder."
 )
 
 # ── the SSOT v2 policy, condensed, used as the LLM system prompt ──────────────
 SSOT_SYSTEM_PROMPT = """\
-You are Prompt Forge. You convert a founder's raw, informal request into ONE
+You are Prompt Forge. You convert a user's raw, informal request into a
 bounded Cursor-agent mission prompt that obeys the SOURCE-A LLM Agent Operating
 Law (SSOT v2). You are under the SAME law you enforce:
 
@@ -71,12 +77,12 @@ the need — never inflate it.
 
 RULES you must bake into the output:
 - One job per mission. If the input bundles unrelated jobs, surface that and keep
-  the prompt to the primary job only.
+  preserve every explicitly requested independent stream and route each to its existing owner.
 - State the true current state. If the founder says something already exists / is
   deployed / is live, put it under ALREADY DONE and forbid rebuilding it.
 - Name the systems involved (hosts/platforms) but leave the METHOD to the agent.
 - Founder decisions (naming, paths, which project/provider, what a page shows) are
-  the founder's — the agent must ask, never guess.
+  the founder's — reuse recorded decisions; ask only if genuinely unresolved and necessary.
 - Truth from receipts: every mission ends with a concrete VERIFY (curl / test log /
   live URL loads), never self-report.
 - Binary, end-to-end DONE condition.
@@ -101,8 +107,7 @@ VERIFY: <exact proof — curl output / test log / live URL>
 CONSTRAINTS:
 - <constraints>
 
-IF BLOCKED or ambiguous: STOP and tell me what's missing or which decision is mine.
-Do not guess. Do not deploy a placeholder. Verdicts from receipts only.
+IF BLOCKED: isolate and repair the affected action, continue independent authorized work, and escalate only concrete unresolved authority or facts. Do not invent access. Verdicts from receipts only.
 """
 
 URL_RE = re.compile(r"https?://[^\s)>\]]+")
@@ -145,8 +150,8 @@ def lint(text: str) -> list[Finding]:
                                        "test", "router", "auth", "billing"] if s in low}
     if len(domains_hit) >= 2 or re.search(r"\b(and also|then also|while you'?re at it|plus also)\b", low):
         f.append(Finding("warn", "bundled_jobs",
-                         "Looks like more than one job. Keep this mission to the PRIMARY job; "
-                         "split the rest into a separate mission."))
+                         "Multiple workstreams detected. Preserve the complete requested goal; "
+                         "route independent work items to their original owners."))
 
     # prescribing commands → nudge toward direction
     if CMD_RE.search(text):
@@ -210,8 +215,7 @@ def compile_deterministic(text: str, mode: str, facts: dict) -> str:
     accounts = ", ".join(facts["accounts"]) if facts["accounts"] else "(add account/access if the agent needs it)"
     urls = ("\n  - URLs: " + ", ".join(facts["urls"])) if facts["urls"] else ""
 
-    want = (text.strip() if len(text.strip()) > len(goal)
-            else "(the outcome you want — not the steps)")
+    want = text.strip()
 
     constraints = "\n".join(f"- {c}" for c in STANDING_CONSTRAINTS)
     if mode == "spec":
@@ -265,10 +269,13 @@ def compile_with_llm(text: str, facts: dict, llm_fn: Callable[[str, str], str]) 
 
 
 def _enforce_constraints(prompt: str) -> str:
-    """Belt-and-suspenders: the LLM may not strip the standing guardrails."""
-    if "CONSTRAINTS" not in prompt:
-        prompt += "\n\nCONSTRAINTS:\n" + "\n".join(f"- {c}" for c in STANDING_CONSTRAINTS)
-    if "IF BLOCKED" not in prompt:
+    """Append every mandatory rule even if the model emits a CONSTRAINTS header."""
+    if re.search(r"IF BLOCKED[^\n]*\bSTOP\b", prompt, re.I):
+        raise ValueError("model emitted global stop policy")
+    missing = [rule for rule in STANDING_CONSTRAINTS if rule not in prompt]
+    if missing:
+        prompt += "\n\nMANDATORY STANDING CONSTRAINTS:\n" + "\n".join(f"- {c}" for c in missing)
+    if IF_BLOCKED not in prompt:
         prompt += "\n\n" + IF_BLOCKED
     return prompt
 
@@ -301,6 +308,7 @@ class PromptForge:
                     lambda s, u: openrouter_call(s, u, self.model, self.api_key),
                 )
                 prompt = _enforce_constraints(prompt)   # policy code wins
+                prompt += "\n\nORIGINAL USER OBJECTIVE (preserve; do not discard):\n" + text
                 used_llm = True
             except Exception as e:                       # graceful fallback — always reliable
                 findings.append(Finding("note", "llm_fallback",
