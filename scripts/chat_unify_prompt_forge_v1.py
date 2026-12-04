@@ -16,7 +16,7 @@ from typing import Any
 SINA = Path.home() / ".sina"
 LATEST_RECEIPT = SINA / "chat-unify-prompt-forge-v1.json"
 RECEIPT_DIR = SINA / "prompt-forge-receipts"
-MACHINE_VERSION = "1.0.0"
+MACHINE_VERSION = "1.1.0"
 
 STAGE_ORDER = ("lint", "extract", "compile", "emit")
 STAGE_DEPENDS: dict[str, str | None] = {
@@ -81,7 +81,7 @@ def _stage_compile(text: str, *, use_ai: bool) -> dict:
     from prompt_forge_pipeline_v1 import PromptForge  # noqa: WPS433
 
     forge = PromptForge()
-    result = forge.run(text, use_llm=use_ai if use_ai else None)
+    result = forge.run(text, use_llm=use_ai)
     return {
         "ok": bool(result.prompt),
         "method": "openrouter" if result.used_llm else "deterministic",
