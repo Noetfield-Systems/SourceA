@@ -34,7 +34,7 @@
   }
 
   function pageMeta() {
-    const launchPage = document.body.classList.contains("studio-home");
+    const launchPage = document.body.classList.contains("studio-home") || document.body.classList.contains("sa-root-home");
     const path = launchPage ? window.location.pathname : window.location.pathname + window.location.search;
     const url = launchPage ? window.location.origin + path : window.location.href;
     return {
