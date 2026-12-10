@@ -56,15 +56,18 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       results.push({size:size.name,width:size.width,overflow,products:cardCount,jsErrors:errors.length,cssLoaded:true,mobileNavigation:size.width<=768?'PASS':'DESKTOP'});
       const home = await page.goto(base + '/', {waitUntil:'domcontentloaded'});
       if(home.status()!==200) throw Error(size.name+': public home HTTP '+home.status());
-      await page.getByRole('heading', {name:/The next generation of apps, built for what’s next/i}).waitFor();
+      await page.getByRole('heading', {name:/Real AI builds and automations, with proof on every run/i}).waitFor();
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
-      if(await page.locator('#sa-biz-command').count()!==1) throw Error(size.name+': live command-center panel is missing');
+      if(await page.locator('#sa-biz-command.sa-fleet').count()!==1) throw Error(size.name+': live SourceA fleet command console is missing');
       if(await page.locator('[data-biz-tab]').count()!==4) throw Error(size.name+': Live Proof / Overview / Pipeline / Ops tabs are incomplete');
       if(await page.locator('.sa-root-lane').count()!==4) throw Error(size.name+': founder, builder, operator and evaluator routes are incomplete');
       if(await page.locator('.sa-segment-card').count()!==5) throw Error(size.name+': five audience entry paths are required');
+      if(await page.locator('.sa-buyer1-trust [data-trust-receipts-lifetime]').count()===0) throw Error(size.name+': live trust / receipt strip is missing');
+      if(await page.locator('#sa-phase0-proof-bar [data-phase0-verdict]').count()===0) throw Error(size.name+': sample verification receipt is missing');
       if(await page.locator('a[href="/sourcea/kernel/"]').count()===0) throw Error(size.name+': Kernel entrypoint is missing');
       if(await page.locator('a[href="/sourcea/forge/terminal"]').count()===0) throw Error(size.name+': Forge Terminal path changed');
+      if(await page.locator('a[href="/apps"]').count()===0) throw Error(size.name+': App Studio entrypoint is missing');
       if(await page.locator('a[href="https://sourcea-forge-previews.pages.dev/"]').count()===0) throw Error(size.name+': Forge campaign estimator is missing');
       await page.screenshot({path:path.join(shots,'home-'+size.name+'.png'),fullPage:true,animations:'disabled'});
       await page.close();
@@ -78,22 +81,24 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
     await journey.addInitScript(() => localStorage.setItem('sourcea-cookie-consent-v1', JSON.stringify({
       schema:'sourcea-cookie-consent-v1', policy_version:999, categories:{analytics:true, functional:false}
     })));
+    const outreachUrl = base + '/?utm_source=specialist_crm&utm_medium=outreach&utm_campaign=operators';
     const visitRecorded = journey.waitForRequest(request =>
       request.url().endsWith('/api/site/event/v1') &&
-      request.postDataJSON().events.some(row => row.event==='studio_invite_mirra_visit'));
-    await journey.goto(base + new URL(mirraInvite).search + '#mirra');
+      request.postDataJSON().events.some(row => row.event==='studio_outreach_operators_visit'));
+    await journey.goto(outreachUrl);
     await visitRecorded;
-    await journey.locator('#mirra').waitFor();
-    await journey.locator('#mirra').evaluate(link => link.addEventListener('click', event => event.preventDefault(), {once:true}));
+    const segment = journey.locator('[data-sa-track="segment_startup"]');
+    await segment.waitFor();
+    await segment.evaluate(link => link.addEventListener('click', event => event.preventDefault(), {once:true}));
     const clickRecorded = journey.waitForResponse(response =>
       response.url().endsWith('/api/site/event/v1') &&
-      response.request().postDataJSON().events.some(row => row.event==='home_mirra_open'));
-    await journey.locator('#mirra').click();
+      response.request().postDataJSON().events.some(row => row.event==='click'));
+    await segment.click();
     await journey.evaluate(() => window.SourceAPulse.flushEvents());
     await clickRecorded;
-    if(!recorded.some(row => row.event==='studio_invite_mirra_visit') ||
-       !recorded.some(row => row.event==='home_mirra_open') ||
-       recorded.some(row => new URL(row.url).search)) throw Error('Invite journey did not produce privacy-safe visit and click events');
+    if(!recorded.some(row => row.event==='studio_outreach_operators_visit') ||
+       !recorded.some(row => row.event==='click') ||
+       recorded.some(row => new URL(row.url).search)) throw Error('Homepage outreach journey did not produce privacy-safe visit and click events');
     await journey.close();
     console.log('SOURCEA_APP_STUDIO_BROWSER_QA_PASS '+JSON.stringify({summary:{checked:results.length,failed:0},results,screenshotDirectory:shots}));
   }finally{await browser.close()}
