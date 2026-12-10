@@ -4153,3 +4153,21 @@ body.sa-cal-open { overflow: hidden; }
   color: var(--ar-text-muted);
 }
 
+
+
+/* Public command-center feed freshness: stale data is a dated snapshot, never "live". */
+.sa-live-pill.is-stale,
+.sa-console-sync.is-stale {
+  color: #8a6b3d;
+}
+.sa-live-pill.is-stale .sa-live-dot,
+.sa-console-sync.is-stale .sa-console-sync-dot {
+  background: #b58b48;
+  animation: none;
+}
+.sa-fleet-head.is-stale > span:last-child,
+.sa-metric-note.is-stale,
+#sa-agent-pill-text.is-stale,
+#sa-orchestrator-meta.is-stale {
+  color: #84683e;
+}
