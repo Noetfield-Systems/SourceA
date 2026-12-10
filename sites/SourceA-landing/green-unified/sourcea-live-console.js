@@ -7,6 +7,59 @@
   const BOOT_URL = "/sourcea/data/boot-proof.json";
   const AEG_URL = "/sourcea/data/aeg-live.json";
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const FRESH_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+  function timestampOf(record) {
+    return record && (record.at || record.hosted_at || record.injected_at || record.synced_at) || "";
+  }
+
+  function freshnessOf(record) {
+    const raw = timestampOf(record);
+    const parsed = raw ? Date.parse(raw) : NaN;
+    const age = Date.now() - parsed;
+    const valid = Number.isFinite(parsed) && age >= -CLOCK_SKEW_MS;
+    const current = valid && age <= FRESH_WINDOW_MS;
+    const date = valid ? new Date(parsed).toISOString().slice(0, 10) : "timestamp unavailable";
+    return {
+      current,
+      valid,
+      date,
+      label: !valid ? "undated snapshot" : current ? `updated ${date}` : `last verified ${date}`,
+    };
+  }
+
+  function snapshotLabel(record, subject) {
+    const state = freshnessOf(record);
+    return state.current
+      ? `${subject} · ${state.label}`
+      : `${subject} snapshot · ${state.label}`;
+  }
+
+  function markFreshness(el, record) {
+    if (!el) return;
+    const state = freshnessOf(record);
+    el.classList.toggle("is-stale", !state.current);
+    el.dataset.freshness = state.current ? "current" : "snapshot";
+    el.title = state.label;
+  }
+
+  function setBadgeLabel(el, label) {
+    if (!el) return;
+    const textNode = Array.from(el.childNodes).find((node) => node.nodeType === Node.TEXT_NODE);
+    if (textNode) textNode.textContent = ` ${label}`;
+    else el.appendChild(document.createTextNode(` ${label}`));
+  }
+
+  function newestRecord(...records) {
+    const available = records.filter((record) => record && typeof record === "object");
+    if (!available.length) return null;
+    return available.sort((a, b) => {
+      const aTime = Date.parse(timestampOf(a)) || 0;
+      const bTime = Date.parse(timestampOf(b)) || 0;
+      return bTime - aTime;
+    })[0];
+  }
 
   function fmtVal(value, fallback = "pending") {
     if (value == null || value === "" || value === "—") return fallback;
@@ -85,10 +138,11 @@
     const checks = aeg.checks || boot.checks || [];
     const terminal = (aeg.terminal_transcript || "").split("\n").slice(0, 12).join("\n");
     const verdict = fmtVal(aeg.verdict || boot.verdict, "pending");
+    const proofFreshness = freshnessOf(aeg);
     const url = live.aeg_live_url || aeg.site_proof_url || "/sourcea/proof/live";
     const eid = fmtVal(aeg.evidence_id, "sample");
     const valid =
-      live.valid_yes != null ? `${live.valid_yes}/${live.valid_yes_total || 1000}` : "checks live";
+      live.valid_yes != null ? `${live.valid_yes}/${live.valid_yes_total || 1000} snapshot checks` : "checks pending";
     const pipe = live.pipeline || {};
     const heroRow = (pipe.top_next || []).find((r) => r.id === "cp-a0c7c6c607") || (pipe.top_next || [])[0];
 
@@ -105,8 +159,8 @@
 
     panel.innerHTML = `
       <div class="sa-fleet-head">
-        <span>AEG · automated evidence</span>
-        <span class="sa-live sa-aeg-verdict-pill ${verdictClass(verdict)}">${esc(verdict)} · on site</span>
+        <span>AEG · ${proofFreshness.current ? "current verification" : "saved verification snapshot"}</span>
+        <span class="sa-live sa-aeg-verdict-pill ${verdictClass(verdict)} ${proofFreshness.current ? "" : "is-stale"}">${esc(verdict)} · ${esc(proofFreshness.label)}</span>
       </div>
       <div class="sa-aeg-hero-strip">
         <div class="sa-aeg-hero-metric">
@@ -145,7 +199,7 @@
     const pipe = live.pipeline || {};
     panel.innerHTML = `
       <div class="sa-fleet-head">
-        <span>Command center · live sample</span>
+        <span>Command center · ${freshnessOf(live).current ? "current feed" : esc(snapshotLabel(live, "factory"))}</span>
         <span class="sa-live">${boot.pass_count || 0}/${(boot.checks || []).length} checks · ${esc(fmtVal(boot.verdict, "pending"))}</span>
       </div>
       <div class="sa-fleet-stats">
@@ -180,7 +234,7 @@
       .join("");
     panel.innerHTML = `
       <div class="sa-fleet-head">
-        <span>Commercial pipeline</span>
+        <span>Commercial pipeline · ${esc(snapshotLabel(pipe, "pipeline"))}</span>
         <span class="sa-live">${pipe.active_conversations || 0} active · SourceA only</span>
       </div>
       <div class="sa-fleet-stats">
@@ -219,7 +273,7 @@
     const blocks = checks.filter((c) => !c.ok);
     panel.innerHTML = `
       <div class="sa-fleet-head">
-        <span>Ops monitor · policy at dispatch</span>
+        <span>Ops monitor · ${esc(snapshotLabel(boot.at ? boot : live, "boot checks"))}</span>
         <span class="sa-live">${blocks.length ? `${blocks.length} BLOCK` : "All PASS"}</span>
       </div>
       <div class="sa-fleet-stats">
@@ -257,7 +311,7 @@
     const proofUrl = live.aeg_live_url || "/sourcea/proof/live";
     panel.innerHTML = `
       <div class="sa-fleet-head">
-        <span>Proof chain · replay</span>
+        <span>Proof chain · ${esc(snapshotLabel(boot.at ? boot : live, "boot receipt"))}</span>
         <span class="sa-live">${esc(fmtVal(boot.verdict, "pending"))} · disk</span>
       </div>
       <div class="sa-w1-mini-terminal">
@@ -274,42 +328,38 @@ ${terminal}
   const tabMeta = {
     aeg: {
       render: renderAeg,
-      log: (l) => `AEG · ${fmtVal((l.aeg || {}).evidence_id, "live")} · boot ${fmtVal((l.boot || {}).verdict, "pending")} · Valid YES ${l.valid_yes != null ? l.valid_yes : "pending"}`,
+      log: (l) => `AEG · ${fmtVal((l.aeg || {}).evidence_id, "saved")} · ${freshnessOf(l.aeg).label} · boot ${fmtVal((l.boot || {}).verdict, "pending")}`,
       role: "prove",
     },
-    overview: { render: renderOverview, log: (l) => l.factory_now_line || (l.pipeline || {}).headline || "Factory overview", role: "brain" },
-    pipeline: { render: renderPipeline, log: (l) => (l.pipeline || {}).headline || "Pipeline glance", role: "outreach" },
-    ops: { render: renderOps, log: (l) => `Ops · ${fmtVal((l.boot || {}).verdict, "pending")} on boot`, role: "guard" },
-    proof: { render: renderProof, log: (l) => `Replay · ${fmtVal((l.boot || {}).verdict, "pending")} · four checks`, role: "prove" },
+    overview: { render: renderOverview, log: (l) => snapshotLabel(l, "factory") + " · " + (l.factory_now_line || (l.pipeline || {}).headline || "overview"), role: "brain" },
+    pipeline: { render: renderPipeline, log: (l) => snapshotLabel(l.pipeline, "pipeline") + " · " + ((l.pipeline || {}).headline || "no pipeline headline"), role: "outreach" },
+    ops: { render: renderOps, log: (l) => snapshotLabel(l.boot?.at ? l.boot : l, "boot checks") + ` · ${fmtVal((l.boot || {}).verdict, "pending")}`, role: "guard" },
+    proof: { render: renderProof, log: (l) => snapshotLabel(l.boot?.at ? l.boot : l, "boot receipt") + ` · ${fmtVal((l.boot || {}).verdict, "pending")}`, role: "prove" },
   };
 
   async function fetchLive() {
-    let live = null;
-    try {
-      const res = await fetch(DATA_URL, { cache: "no-store" });
-      if (res.ok) live = await res.json();
-    } catch (_) {
-      /* fallback */
-    }
-    if (!live) {
+    const readJson = async (url) => {
       try {
-        const bootRes = await fetch(BOOT_URL, { cache: "no-store" });
-        if (bootRes.ok) {
-          const boot = await bootRes.json();
-          live = { boot, metrics: {}, pipeline: {}, factory_now_line: boot.founder_line };
-        }
+        const response = await fetch(url, { cache: "no-store" });
+        return response.ok ? await response.json() : null;
       } catch (_) {
-        /* ignore */
+        return null;
       }
+    };
+    const [factory, bootFeed, aegFeed] = await Promise.all([
+      readJson(DATA_URL),
+      readJson(BOOT_URL),
+      readJson(AEG_URL),
+    ]);
+    let live = factory;
+    if (!live && bootFeed) {
+      live = { at: bootFeed.at, boot: bootFeed, metrics: {}, pipeline: {}, factory_now_line: bootFeed.founder_line };
     }
-    if (live && !live.aeg) {
-      try {
-        const aegRes = await fetch(AEG_URL, { cache: "no-store" });
-        if (aegRes.ok) live.aeg = await aegRes.json();
-      } catch (_) {
-        /* ignore */
-      }
-    }
+    if (!live) return null;
+
+    // Always refresh independent feeds; never let stale nested copies shadow newer files.
+    live.boot = newestRecord(live.boot, bootFeed) || live.boot || {};
+    live.aeg = newestRecord(live.aeg, aegFeed) || live.aeg || {};
     return live;
   }
 
@@ -387,24 +437,28 @@ ${terminal}
   function paintHero(live) {
     const m = live.metrics || {};
     const boot = live.boot || {};
+    const factoryFreshness = freshnessOf(live);
+    const aegFreshness = freshnessOf(live.aeg);
+    const isCurrent = factoryFreshness.current && aegFreshness.current;
     const pill = document.getElementById("sa-agent-pill-text");
     if (pill) {
       const n = live.valid_yes;
       const total = live.valid_yes_total || 1000;
-      const verdict = boot.verdict || (live.governance || {}).verdict || "live";
-      // Factory pass · valid yes — baseline markers (ui-upgrade-baseline-v1.json)
-      const checks = n != null ? `${n}/${total} checks` : "checks passing";
-      pill.textContent = `Live proof · sample · ${verdict} · ${checks}`;
-      pill.dataset.saLive = "1";
+      const verdict = boot.verdict || (live.governance || {}).verdict || "pending";
+      const checks = n != null ? `${n}/${total} recorded checks` : "checks not dated";
+      pill.textContent = `${isCurrent ? "Live proof" : "Saved proof snapshot"} · last verified ${aegFreshness.date} · ${verdict} · ${checks}`;
+      pill.dataset.saLive = isCurrent ? "1" : "0";
+      markFreshness(pill, live);
     }
     const orchMeta = document.getElementById("sa-orchestrator-meta");
     if (orchMeta) {
-      orchMeta.textContent = `${m.active || 0} active · ${m.eval_scheduled || 0} evals · boot ${fmtVal(boot.verdict, "pending")}`;
+      orchMeta.textContent = `${isCurrent ? "Live feed" : "Snapshot"} · ${m.active || 0} active · ${m.eval_scheduled || 0} evals · boot ${fmtVal(boot.verdict, "pending")}`;
+      markFreshness(orchMeta, live);
     }
     const chipMap = {
-      outreach: `${m.sent || 0} sent · ${m.proof_viewed || 0} proof`,
-      prove: `AEG live · ${fmtVal((live.aeg || {}).verdict || boot.verdict, "pending")}`,
-      guard: `check ${fmtVal(boot.verdict, "pending")}`,
+      outreach: `${m.sent || 0} sent · ${m.proof_viewed || 0} proof · ${freshnessOf(live.pipeline).date}`,
+      prove: `AEG ${aegFreshness.current ? "live" : "snapshot"} · ${fmtVal((live.aeg || {}).verdict || boot.verdict, "pending")}`,
+      guard: `boot ${fmtVal(boot.verdict, "pending")} · ${freshnessOf(boot.at ? boot : live).date}`,
       build: "2–3 wk DFY",
       expand: "retainer +$2K",
     };
@@ -414,11 +468,17 @@ ${terminal}
       if (em && chipMap[role]) em.textContent = chipMap[role];
     });
     const sync = document.querySelector(".sa-console-sync");
-    if (sync) sync.classList.toggle("is-pass", !!boot.ok);
+    if (sync) {
+      sync.classList.toggle("is-pass", !!boot.ok && isCurrent);
+      markFreshness(sync, live);
+      setBadgeLabel(sync, isCurrent ? "Updated" : `Last verified ${factoryFreshness.date}`);
+    }
     const livePill = document.querySelector(".sa-live-pill");
     if (livePill) {
-      livePill.classList.toggle("is-pass", !!boot.ok);
+      livePill.classList.toggle("is-pass", !!boot.ok && isCurrent);
       livePill.classList.toggle("is-block", boot.verdict === "BLOCK");
+      markFreshness(livePill, live.aeg);
+      setBadgeLabel(livePill, isCurrent ? "Live proof" : `Saved proof · ${aegFreshness.date}`);
     }
     document.querySelectorAll("[data-sa-live-metric]").forEach((el) => {
       const key = el.dataset.saLiveMetric;
@@ -454,7 +514,7 @@ ${terminal}
     if (urlEl && live.console_url) urlEl.textContent = live.console_url;
 
     const note = panelRoot.querySelector(".sa-metric-note");
-    if (note) note.textContent = `Live factory · ${(live.at || "").slice(0, 19).replace("T", " ")} UTC · SourceA account`;
+    if (note) { note.textContent = snapshotLabel(live, "Factory data") + " · SourceA account"; markFreshness(note, live); }
 
     const panelsWrap = ensurePanels(panelRoot);
     const tabs = panelRoot.querySelectorAll(".sa-biz-tab");
@@ -462,7 +522,12 @@ ${terminal}
 
     Object.keys(tabMeta).forEach((key) => {
       const panel = panelsWrap.querySelector(`[data-biz-panel="${key}"]`);
-      if (panel) tabMeta[key].render(panel, live);
+      if (panel) {
+        tabMeta[key].render(panel, live);
+        const heading = panel.querySelector(".sa-fleet-head");
+        const record = key === "aeg" ? live.aeg : key === "pipeline" ? live.pipeline : key === "ops" || key === "proof" ? (live.boot?.at ? live.boot : live) : live;
+        markFreshness(heading, record);
+      }
     });
 
     const switchTab = (key) => {
