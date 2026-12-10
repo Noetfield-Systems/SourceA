@@ -180,7 +180,7 @@
       privacy +
       '">Privacy</a> · <a href="' +
       cookies +
-      '">Cookie policy</a></p></div>";
+      '">Cookie policy</a></p></div>';
 
     document.body.appendChild(el);
     document.body.classList.add("sa-cookie-banner-open");
