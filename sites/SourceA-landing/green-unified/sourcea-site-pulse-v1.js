@@ -262,7 +262,7 @@
 
   let launchVisitTracked = false;
   function trackLaunchVisit() {
-    if (launchVisitTracked || !document.body.classList.contains("studio-home")) return;
+    if (launchVisitTracked || !(document.body.classList.contains("studio-home") || document.body.classList.contains("sa-root-home"))) return;
     launchVisitTracked = true;
     const query = new URLSearchParams(window.location.search);
     const source = query.get("utm_source");
