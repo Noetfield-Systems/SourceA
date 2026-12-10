@@ -24,6 +24,23 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
         if(message.type()==='error') errors.push({type:'console',message:message.text(),location:message.location()});
       });
       page.on('requestfailed',request=>errors.push({type:'requestfailed',url:request.url(),failure:request.failure()?.errorText||'unknown'}));
+      const cdp=await page.context().newCDPSession(page);
+      cdp.on('Debugger.scriptFailedToParse',event=>errors.push({
+        type:'scriptFailedToParse',
+        url:event.url,
+        error:event.errorMessage,
+        startLine:event.startLine,
+        startColumn:event.startColumn,
+        source:(event.scriptSource||'').slice(0,240)
+      }));
+      await cdp.send('Debugger.enable');
+      await page.route('http://127.0.0.1:13020/api/brain/chat/v1',async route=>{
+        if(route.request().method()==='GET'){
+          await route.fulfill({json:{schema:'sourcea-brain-chat-status-v1',ok:true,ai_model_ready:true,provider:'test-runtime'}});
+        }else{
+          await route.fulfill({json:{ok:true,reply:'SourceA is an AI execution platform with verifiable delivery.',citations:[]}});
+        }
+      });
       await page.addInitScript(()=>{window.__studioShareAttempts=[];Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.__studioShareAttempts.push(payload);}});});
       const response=await page.goto(base+'/sourcea/app-studio.html',{waitUntil:'domcontentloaded',timeout:30000});
       await page.locator('#studio-title').waitFor();
