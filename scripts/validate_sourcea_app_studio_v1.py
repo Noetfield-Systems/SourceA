@@ -40,11 +40,15 @@ def main():
     def need(ok,label):
         if not ok:errors.append(label)
     need(pos.get("schema")=="sourcea-positioning-v1","positioning schema")
-    need(pos.get("primary_cta")=="/sourcea/forge/terminal","execution-first primary CTA source of truth")
-    need(pos.get("secondary_cta")=="/sourcea/proof/live","live proof secondary CTA source of truth")
+    need(pos.get("version")=="4.0.0","latest PR #116 positioning version")
+    need(pos.get("primary_cta")=="/apps","App Studio primary CTA source of truth")
+    need(pos.get("secondary_cta")=="/sourcea/forge/terminal","Forge Terminal secondary CTA source of truth")
     need(pos.get("app_studio_path")=="/apps","studio path")
     need('("/apps", "/sourcea/app-studio")' in routes and '("/studio", "/sourcea/app-studio")' in routes,"both alias routes")
     need("sourcea-positioning-wire-v1.js" in home,"positioning wire preserved")
+    need("app-studio-teaser.css" in home and "next-generation-apps" in home,"latest PR #116 App Studio teaser is on homepage")
+    need("The next generation of apps," in home and "built for what’s next." in home,"latest PR #116 homepage positioning is restored")
+    need("sa-app-studio-teaser" in home,"full App Studio teaser section is present")
     need("sourcea/proof/live" in home and "sourcea/forge/terminal" in home,"existing execution/proof links retained")
     need('id="sa-biz-command"' in home and "sa-fleet" in home,"approved live fleet command console restored")
     need(home.count("data-biz-tab=")==4,"four live command-console tabs retained")
@@ -53,6 +57,7 @@ def main():
     need('href="/sourcea/kernel/"' in home and 'href="/apps"' in home,"Kernel and App Studio remain directly reachable")
     need("https://sourcea-forge-previews.pages.dev/" in home,"Forge campaign estimator retained")
     need("Noetfield Systems Inc." in home,"existing SourceA legal ownership footer preserved")
+    need("MIRRA" in home and "Atelier" in home and "independent identity and ownership" in home,"independent ventures remain visible with ownership boundary")
     need(pos.get("venture_ownership_boundary"),"App Studio venture-ownership boundary remains in positioning SSOT")
     need("mirra-psychology.vercel.app" in studio and "atelier-connection.vercel.app" in studio,"two real public previews")
     need("independently branded founder projects" in studio and "does not imply SourceA owns" in studio,"independent venture ownership disclaimer remains on App Studio")
@@ -71,7 +76,7 @@ def main():
     need(not re.search(r'fake users|100k users|verified investor interest|guaranteed viral',studio,re.I),"no fabricated traction")
     need("id=\"work\"" in studio and "id=\"method\"" in studio and "id=\"partners\"" in studio,"navigation anchors")
     need(not any(x.startswith("http://") for x in audit.links),"external links use HTTPS")
-    result={"schema":"sourcea.app-studio-source-quality-v1","ok":not errors,"studio_links":len(audit.links),"studio_tags":len(audit.tags),"approved_homepage":"execution-command-center","errors":errors}
+    result={"schema":"sourcea.app-studio-source-quality-v1","ok":not errors,"studio_links":len(audit.links),"studio_tags":len(audit.tags),"approved_homepage":"PR116-full-command-center-v4","errors":errors}
     print(json.dumps(result,indent=2))
     return 0 if not errors else 1
 if __name__=="__main__":raise SystemExit(main())

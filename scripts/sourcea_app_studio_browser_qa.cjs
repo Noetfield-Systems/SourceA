@@ -56,7 +56,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       results.push({size:size.name,width:size.width,overflow,products:cardCount,jsErrors:errors.length,cssLoaded:true,mobileNavigation:size.width<=768?'PASS':'DESKTOP'});
       const home = await page.goto(base + '/', {waitUntil:'domcontentloaded'});
       if(home.status()!==200) throw Error(size.name+': public home HTTP '+home.status());
-      await page.getByRole('heading', {name:/Real AI builds and automations, with proof on every run/i}).waitFor();
+      await page.getByRole('heading', {name:/The next generation of apps, built for what’s next/i}).waitFor();
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
       if(await page.locator('#sa-biz-command.sa-fleet').count()!==1) throw Error(size.name+': live SourceA fleet command console is missing');
@@ -68,6 +68,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       if(await page.locator('a[href="/sourcea/kernel/"]').count()===0) throw Error(size.name+': Kernel entrypoint is missing');
       if(await page.locator('a[href="/sourcea/forge/terminal"]').count()===0) throw Error(size.name+': Forge Terminal path changed');
       if(await page.locator('a[href="/apps"]').count()===0) throw Error(size.name+': App Studio entrypoint is missing');
+      if(await page.locator('.sa-app-studio-teaser').count()!==1) throw Error(size.name+': homepage App Studio teaser is missing');
       if(await page.locator('a[href="https://sourcea-forge-previews.pages.dev/"]').count()===0) throw Error(size.name+': Forge campaign estimator is missing');
       await page.screenshot({path:path.join(shots,'home-'+size.name+'.png'),fullPage:true,animations:'disabled'});
       await page.close();
