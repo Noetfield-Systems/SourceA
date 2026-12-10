@@ -61,16 +61,31 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
       if(await page.locator('#sa-biz-command.sa-fleet').count()!==1) throw Error(size.name+': live SourceA fleet command console is missing');
       if(await page.locator('[data-biz-tab]').count()!==4) throw Error(size.name+': Live Proof / Overview / Pipeline / Ops tabs are incomplete');
-      await page.waitForFunction(() => {
-        const pill = document.querySelector('#sa-biz-command .sa-live-pill');
-        const heading = document.querySelector('[data-biz-panel="aeg"] .sa-fleet-head');
-        const note = document.querySelector('#sa-biz-command .sa-metric-note');
-        return pill && heading && note &&
-          pill.dataset.freshness === 'snapshot' &&
-          pill.textContent.includes('Saved proof') &&
-          heading.textContent.includes('saved verification snapshot') &&
-          note.textContent.includes('factory snapshot');
-      }, null, {timeout:10000});
+      try {
+        await page.waitForFunction(() => {
+          const pill = document.querySelector('#sa-biz-command .sa-live-pill');
+          const heading = document.querySelector('[data-biz-panel="aeg"] .sa-fleet-head');
+          const note = document.querySelector('#sa-biz-command .sa-metric-note');
+          return pill && heading && note &&
+            pill.dataset.freshness === 'snapshot' &&
+            pill.textContent.includes('Saved proof') &&
+            heading.textContent.includes('saved verification snapshot') &&
+            note.textContent.includes('factory snapshot');
+        }, null, {timeout:10000});
+      } catch (error) {
+        const state = await page.evaluate(() => ({
+          readyState: document.readyState,
+          liveConsole: typeof window.SourceALiveConsole,
+          heroConsole: typeof window.SourceAHeroConsole,
+          pill: document.querySelector('#sa-biz-command .sa-live-pill')?.outerHTML || null,
+          heading: document.querySelector('[data-biz-panel="aeg"] .sa-fleet-head')?.outerHTML || null,
+          note: document.querySelector('#sa-biz-command .sa-metric-note')?.outerHTML || null,
+          tabPanels: [...document.querySelectorAll('[data-biz-panel]')].map(el => el.dataset.bizPanel),
+          feedText: document.querySelector('#sa-factory-log')?.innerText || null
+        }));
+        throw Error(size.name+': snapshot freshness mismatch; page state='+JSON.stringify(state)+'; page errors='+JSON.stringify(errors)+'; cause='+error.message);
+      }
+      if(errors.length) throw Error(size.name+': home JavaScript errors: '+JSON.stringify(errors));
       const proofBadge = await page.locator('#sa-biz-command .sa-live-pill').innerText();
       if(proofBadge.includes('Live proof')) throw Error(size.name+': stale proof data is still advertised as live');
       const pipelineHeading = await page.locator('[data-biz-panel="pipeline"] .sa-fleet-head').innerText();
