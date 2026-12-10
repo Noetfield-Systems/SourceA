@@ -19,7 +19,28 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
     for(const size of sizes){
       const page=await browser.newPage({viewport:{width:size.width,height:size.height},deviceScaleFactor:1,reducedMotion:'reduce'});
       const errors=[];
-      page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));
+      page.on('pageerror',e=>errors.push({type:'pageerror',message:e.message,stack:e.stack}));
+      page.on('console',message=>{
+        if(message.type()==='error') errors.push({type:'console',message:message.text(),location:message.location()});
+      });
+      page.on('requestfailed',request=>errors.push({type:'requestfailed',url:request.url(),failure:request.failure()?.errorText||'unknown'}));
+      const cdp=await page.context().newCDPSession(page);
+      cdp.on('Debugger.scriptFailedToParse',event=>errors.push({
+        type:'scriptFailedToParse',
+        url:event.url,
+        error:event.errorMessage,
+        startLine:event.startLine,
+        startColumn:event.startColumn,
+        source:(event.scriptSource||'').slice(0,240)
+      }));
+      await cdp.send('Debugger.enable');
+      await page.route('http://127.0.0.1:13020/api/brain/chat/v1',async route=>{
+        if(route.request().method()==='GET'){
+          await route.fulfill({json:{schema:'sourcea-brain-chat-status-v1',ok:true,ai_model_ready:true,provider:'test-runtime'}});
+        }else{
+          await route.fulfill({json:{ok:true,reply:'SourceA is an AI execution platform with verifiable delivery.',citations:[]}});
+        }
+      });
       await page.addInitScript(()=>{window.__studioShareAttempts=[];Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.__studioShareAttempts.push(payload);}});});
       const response=await page.goto(base+'/sourcea/app-studio.html',{waitUntil:'domcontentloaded',timeout:30000});
       await page.locator('#studio-title').waitFor();
@@ -61,6 +82,35 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
       if(await page.locator('#sa-biz-command.sa-fleet').count()!==1) throw Error(size.name+': live SourceA fleet command console is missing');
       if(await page.locator('[data-biz-tab]').count()!==4) throw Error(size.name+': Live Proof / Overview / Pipeline / Ops tabs are incomplete');
+      try {
+        await page.waitForFunction(() => {
+          const pill = document.querySelector('#sa-biz-command .sa-live-pill');
+          const heading = document.querySelector('[data-biz-panel="aeg"] .sa-fleet-head');
+          const note = document.querySelector('#sa-biz-command .sa-metric-note');
+          return pill && heading && note &&
+            pill.dataset.freshness === 'snapshot' &&
+            pill.textContent.includes('Saved proof') &&
+            heading.textContent.includes('saved verification snapshot') &&
+            /factory.*snapshot/i.test(note.textContent);
+        }, null, {timeout:10000});
+      } catch (error) {
+        const state = await page.evaluate(() => ({
+          readyState: document.readyState,
+          liveConsole: typeof window.SourceALiveConsole,
+          heroConsole: typeof window.SourceAHeroConsole,
+          pill: document.querySelector('#sa-biz-command .sa-live-pill')?.outerHTML || null,
+          heading: document.querySelector('[data-biz-panel="aeg"] .sa-fleet-head')?.outerHTML || null,
+          note: document.querySelector('#sa-biz-command .sa-metric-note')?.outerHTML || null,
+          tabPanels: [...document.querySelectorAll('[data-biz-panel]')].map(el => el.dataset.bizPanel),
+          feedText: document.querySelector('#sa-factory-log')?.innerText || null
+        }));
+        throw Error(size.name+': snapshot freshness mismatch; page state='+JSON.stringify(state)+'; page errors='+JSON.stringify(errors)+'; cause='+error.message);
+      }
+      if(errors.length) throw Error(size.name+': home browser errors: '+JSON.stringify(errors));
+      const proofBadge = await page.locator('#sa-biz-command .sa-live-pill').innerText();
+      if(proofBadge.includes('Live proof')) throw Error(size.name+': stale proof data is still advertised as live');
+      const pipelineHeading = await page.locator('[data-biz-panel="pipeline"] .sa-fleet-head').innerText();
+      if(!pipelineHeading.includes('pipeline snapshot')) throw Error(size.name+': stale commercial pipeline is not dated as a snapshot');
       if(await page.locator('.sa-root-lane').count()!==4) throw Error(size.name+': founder, builder, operator and evaluator routes are incomplete');
       if(await page.locator('.sa-segment-card').count()!==5) throw Error(size.name+': five audience entry paths are required');
       if(await page.locator('.sa-buyer1-trust [data-trust-receipts-lifetime]').count()===0) throw Error(size.name+': live trust / receipt strip is missing');
