@@ -56,11 +56,15 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       results.push({size:size.name,width:size.width,overflow,products:cardCount,jsErrors:errors.length,cssLoaded:true,mobileNavigation:size.width<=768?'PASS':'DESKTOP'});
       const home = await page.goto(base + '/', {waitUntil:'domcontentloaded'});
       if(home.status()!==200) throw Error(size.name+': public home HTTP '+home.status());
-      await page.getByRole('heading', {name:'The next generation of apps starts here.'}).waitFor();
+      await page.getByRole('heading', {name:/The next generation of apps, built for what’s next/i}).waitFor();
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      if(homeOverflow>2) throw Error(size.name+': homepage overflow '+homeOverflow);
-      if(await page.locator('.home-grid-partners article').count()!==4) throw Error(size.name+': four outreach paths are required');
-      if(await page.getByRole('link',{name:'Open Forge Terminal'}).getAttribute('href')!=='/sourcea/forge/terminal') throw Error(size.name+': Forge path changed');
+      if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
+      if(await page.locator('#sa-biz-command').count()!==1) throw Error(size.name+': live command-center panel is missing');
+      if(await page.locator('[data-biz-tab]').count()!==4) throw Error(size.name+': Live Proof / Overview / Pipeline / Ops tabs are incomplete');
+      if(await page.locator('.sa-root-lane').count()!==4) throw Error(size.name+': founder, builder, operator and evaluator routes are incomplete');
+      if(await page.locator('.sa-segment-card').count()!==5) throw Error(size.name+': five audience entry paths are required');
+      if(await page.locator('a[href="/sourcea/kernel/"]').count()===0) throw Error(size.name+': Kernel entrypoint is missing');
+      if(await page.locator('a[href="/sourcea/forge/terminal"]').count()===0) throw Error(size.name+': Forge Terminal path changed');
       await page.screenshot({path:path.join(shots,'home-'+size.name+'.png'),fullPage:true,animations:'disabled'});
       await page.close();
     }
@@ -79,11 +83,11 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
     await journey.goto(base + new URL(mirraInvite).search + '#mirra');
     await visitRecorded;
     await journey.locator('#mirra').waitFor();
-    await journey.locator('#mirra a').evaluate(link => link.addEventListener('click', event => event.preventDefault(), {once:true}));
+    await journey.locator('#mirra').evaluate(link => link.addEventListener('click', event => event.preventDefault(), {once:true}));
     const clickRecorded = journey.waitForResponse(response =>
       response.url().endsWith('/api/site/event/v1') &&
       response.request().postDataJSON().events.some(row => row.event==='home_mirra_open'));
-    await journey.locator('#mirra a').click();
+    await journey.locator('#mirra').click();
     await journey.evaluate(() => window.SourceAPulse.flushEvents());
     await clickRecorded;
     if(!recorded.some(row => row.event==='studio_invite_mirra_visit') ||
