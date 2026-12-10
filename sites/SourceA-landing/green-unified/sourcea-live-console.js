@@ -259,7 +259,8 @@
   }
 
   function renderOps(panel, live) {
-    const checks = (live.boot || {}).checks || [];
+    const boot = live.boot || {};
+    const checks = boot.checks || [];
     const rows = checks
       .map(
         (c) => `
@@ -359,6 +360,11 @@ ${terminal}
 
     // Always refresh independent feeds; never let stale nested copies shadow newer files.
     live.boot = newestRecord(live.boot, bootFeed) || live.boot || {};
+    if (live.boot && Array.isArray(live.boot.checks)) {
+      const checks = live.boot.checks;
+      live.boot.pass_count = live.boot.pass_count ?? checks.filter((check) => check.ok && !check.skipped).length;
+      live.boot.block_count = live.boot.block_count ?? checks.filter((check) => !check.ok).length;
+    }
     live.aeg = newestRecord(live.aeg, aegFeed) || live.aeg || {};
     return live;
   }
@@ -439,7 +445,8 @@ ${terminal}
     const boot = live.boot || {};
     const factoryFreshness = freshnessOf(live);
     const aegFreshness = freshnessOf(live.aeg);
-    const isCurrent = factoryFreshness.current && aegFreshness.current;
+    const bootFreshness = freshnessOf(boot.at ? boot : live);
+    const isCurrent = factoryFreshness.current && aegFreshness.current && bootFreshness.current;
     const pill = document.getElementById("sa-agent-pill-text");
     if (pill) {
       const n = live.valid_yes;
