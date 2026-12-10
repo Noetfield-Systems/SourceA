@@ -19,7 +19,11 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
     for(const size of sizes){
       const page=await browser.newPage({viewport:{width:size.width,height:size.height},deviceScaleFactor:1,reducedMotion:'reduce'});
       const errors=[];
-      page.on('pageerror',e=>errors.push({message:e.message,stack:e.stack}));
+      page.on('pageerror',e=>errors.push({type:'pageerror',message:e.message,stack:e.stack}));
+      page.on('console',message=>{
+        if(message.type()==='error') errors.push({type:'console',message:message.text(),location:message.location()});
+      });
+      page.on('requestfailed',request=>errors.push({type:'requestfailed',url:request.url(),failure:request.failure()?.errorText||'unknown'}));
       await page.addInitScript(()=>{window.__studioShareAttempts=[];Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>{window.__studioShareAttempts.push(payload);}});});
       const response=await page.goto(base+'/sourcea/app-studio.html',{waitUntil:'domcontentloaded',timeout:30000});
       await page.locator('#studio-title').waitFor();
@@ -70,7 +74,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
             pill.dataset.freshness === 'snapshot' &&
             pill.textContent.includes('Saved proof') &&
             heading.textContent.includes('saved verification snapshot') &&
-            note.textContent.includes('factory snapshot');
+            /factory.*snapshot/i.test(note.textContent);
         }, null, {timeout:10000});
       } catch (error) {
         const state = await page.evaluate(() => ({
@@ -85,7 +89,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
         }));
         throw Error(size.name+': snapshot freshness mismatch; page state='+JSON.stringify(state)+'; page errors='+JSON.stringify(errors)+'; cause='+error.message);
       }
-      if(errors.length) throw Error(size.name+': home JavaScript errors: '+JSON.stringify(errors));
+      if(errors.length) throw Error(size.name+': home browser errors: '+JSON.stringify(errors));
       const proofBadge = await page.locator('#sa-biz-command .sa-live-pill').innerText();
       if(proofBadge.includes('Live proof')) throw Error(size.name+': stale proof data is still advertised as live');
       const pipelineHeading = await page.locator('[data-biz-panel="pipeline"] .sa-fleet-head').innerText();
