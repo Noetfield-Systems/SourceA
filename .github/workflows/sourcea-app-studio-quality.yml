@@ -37,63 +37,42 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check source-level app studio contract, accessibility and independent ventures
+      - name: Check source-level App Studio and approved execution homepage
         run: python3 scripts/validate_sourcea_app_studio_v1.py
       - name: Verify publishable auth configuration fallback without secrets
         run: python3 scripts/test_sourcea_public_auth_sync_v1.py
-      - name: Verify Vercel builds fresh content and keeps app routes
+      - name: Verify Vercel builds fresh content and keeps App Studio routes
         run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
-          cfg=json.loads(Path("vercel.json").read_text())
+          cfg = json.loads(Path("vercel.json").read_text())
           assert "build_sourcea_vercel_output_v1.py" in cfg["buildCommand"]
-          assert cfg["outputDirectory"]=="SourceA-landing/green-unified/dist"
+          assert cfg["outputDirectory"] == "SourceA-landing/green-unified/dist"
           assert cfg["cleanUrls"] is True
-          routes={r["source"]:r["destination"] for r in cfg["redirects"]}
-          assert routes["/apps"]=="/sourcea/app-studio"
-          assert routes["/forge/terminal"]=="/sourcea/forge/terminal"
-          assert all(r["source"]!="/" for r in cfg["redirects"])
-          print("PASS: build generates current dist and preserves app/forge routes")
+          routes = {r["source"]: r["destination"] for r in cfg["redirects"]}
+          assert routes["/apps"] == "/sourcea/app-studio"
+          assert routes["/forge/terminal"] == "/sourcea/forge/terminal"
+          assert all(r["source"] != "/" for r in cfg["redirects"])
+          print("PASS: fresh build and App Studio / Forge routes")
           PY
-      - name: Build full production static pages with auth domain gate enforced
+      - name: Build full production static pages
         run: python3 scripts/build_sourcea_vercel_output_v1.py --json
-      - name: Verify generated route, teaser and source-of-truth
+      - name: Verify generated execution homepage and independent App Studio
         run: |
           set -euo pipefail
-          test -s SourceA-landing/green-unified/dist/sourcea/app-studio.html
-          test -s SourceA-landing/green-unified/dist/sourcea/app-studio.css
-          test -s SourceA-landing/green-unified/dist/sourcea/app-studio-teaser.css
-          grep -q 'Real AI builds and automations' SourceA-landing/green-unified/dist/index.html
-          grep -q 'id="sa-biz-command"' SourceA-landing/green-unified/dist/index.html
-          grep -q 'sourcea-live-console.js' SourceA-landing/green-unified/dist/index.html
-          grep -q 'data-trust-receipts-lifetime' SourceA-landing/green-unified/dist/index.html
-          grep -q 'https://sourcea-forge-previews.pages.dev/' SourceA-landing/green-unified/dist/index.html
-          grep -q '^/apps  /sourcea/app-studio  302      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install isolated Playwright Chromium
-        run: |
-          npm install --prefix /tmp/sourcea-playwright --no-package-lock --no-audit --no-fund playwright@1.56.1
-          /tmp/sourcea-playwright/node_modules/.bin/playwright install --with-deps chromium
-      - name: Browser QA, real responsive screenshots
-        run: |
-          python3 -m http.server 8765 --directory SourceA-landing/green-unified/dist >/tmp/sourcea-http.log 2>&1 &
-          sleep 2
-          SOURCEA_QA_URL=http://127.0.0.1:8765 \
-          SOURCEA_QA_SCREENSHOTS=/tmp/sourcea-app-studio-screenshots \
-          NODE_PATH=/tmp/sourcea-playwright/node_modules \
-          node scripts/sourcea_app_studio_browser_qa.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: sourcea-app-studio-responsive-qa
-          path: /tmp/sourcea-app-studio-screenshots/*.png
-          if-no-files-found: ignore
-          retention-days: 14
- SourceA-landing/green-unified/dist/_redirects
-          grep -q 'independently branded founder projects' SourceA-landing/green-unified/dist/sourcea/app-studio.html
-          echo "PASS: approved execution homepage, live console, receipt strip, App Studio and Forge estimator"
+          DIST=SourceA-landing/green-unified/dist
+          test -s "$DIST/index.html"
+          test -s "$DIST/sourcea/app-studio.html"
+          test -s "$DIST/sourcea/app-studio.css"
+          grep -q 'Real AI builds and automations' "$DIST/index.html"
+          grep -q 'id="sa-biz-command"' "$DIST/index.html"
+          grep -q 'sourcea-live-console.js' "$DIST/index.html"
+          grep -q 'data-trust-receipts-lifetime' "$DIST/index.html"
+          grep -q 'https://sourcea-forge-previews.pages.dev/' "$DIST/index.html"
+          grep -q '^/apps  /sourcea/app-studio  302$' "$DIST/_redirects"
+          grep -q 'independently branded founder projects' "$DIST/sourcea/app-studio.html"
+          echo "PASS: execution homepage, Fleet console, trust receipts, App Studio and estimator"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -101,7 +80,7 @@ jobs:
         run: |
           npm install --prefix /tmp/sourcea-playwright --no-package-lock --no-audit --no-fund playwright@1.56.1
           /tmp/sourcea-playwright/node_modules/.bin/playwright install --with-deps chromium
-      - name: Browser QA, real responsive screenshots
+      - name: Browser QA at phone, tablet and desktop sizes
         run: |
           python3 -m http.server 8765 --directory SourceA-landing/green-unified/dist >/tmp/sourcea-http.log 2>&1 &
           sleep 2
@@ -112,7 +91,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sourcea-app-studio-responsive-qa
+          name: sourcea-execution-and-app-studio-responsive-qa
           path: /tmp/sourcea-app-studio-screenshots/*.png
           if-no-files-found: ignore
           retention-days: 14
