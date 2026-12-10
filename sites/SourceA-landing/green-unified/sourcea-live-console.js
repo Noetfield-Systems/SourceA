@@ -173,7 +173,7 @@
         </div>
         <div class="sa-aeg-hero-metric">
           <strong>${(live.metrics || {}).eval_scheduled || 0}</strong>
-          <span>Evals live</span>
+          <span>${proofFreshness.current ? "Evals live" : "Evals in snapshot"}</span>
         </div>
       </div>
       <a class="sa-aeg-open-proof" href="${esc(url)}">
@@ -455,7 +455,7 @@ ${terminal}
       const checks = n != null ? `${n}/${total} recorded checks` : "checks not dated";
       pill.textContent = `${isCurrent ? "Live proof" : "Saved proof snapshot"} · last verified ${aegFreshness.date} · ${verdict} · ${checks}`;
       pill.dataset.saLive = isCurrent ? "1" : "0";
-      markFreshness(pill, live);
+      markFreshness(pill, live.aeg);
     }
     const orchMeta = document.getElementById("sa-orchestrator-meta");
     if (orchMeta) {
