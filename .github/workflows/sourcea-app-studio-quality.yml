@@ -65,14 +65,14 @@ jobs:
           test -s "$DIST/index.html"
           test -s "$DIST/sourcea/app-studio.html"
           test -s "$DIST/sourcea/app-studio.css"
-          grep -q 'Real AI builds and automations' "$DIST/index.html"
+          grep -q 'The next generation of apps' "$DIST/index.html"
           grep -q 'id="sa-biz-command"' "$DIST/index.html"
           grep -q 'sourcea-live-console.js' "$DIST/index.html"
           grep -q 'data-trust-receipts-lifetime' "$DIST/index.html"
           grep -q 'https://sourcea-forge-previews.pages.dev/' "$DIST/index.html"
           grep -q '^/apps  /sourcea/app-studio  302$' "$DIST/_redirects"
           grep -q 'independently branded founder projects' "$DIST/sourcea/app-studio.html"
-          echo "PASS: execution homepage, Fleet console, trust receipts, App Studio and estimator"
+          echo "PASS: PR116 command-center, Fleet console, trust receipts, App Studio and estimator"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
