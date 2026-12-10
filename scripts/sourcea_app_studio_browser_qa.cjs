@@ -65,6 +65,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       if(await page.locator('.sa-segment-card').count()!==5) throw Error(size.name+': five audience entry paths are required');
       if(await page.locator('a[href="/sourcea/kernel/"]').count()===0) throw Error(size.name+': Kernel entrypoint is missing');
       if(await page.locator('a[href="/sourcea/forge/terminal"]').count()===0) throw Error(size.name+': Forge Terminal path changed');
+      if(await page.locator('a[href="https://sourcea-forge-previews.pages.dev/"]').count()===0) throw Error(size.name+': Forge campaign estimator is missing');
       await page.screenshot({path:path.join(shots,'home-'+size.name+'.png'),fullPage:true,animations:'disabled'});
       await page.close();
     }
