@@ -45,33 +45,6 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       const response=await page.goto(base+'/sourcea/app-studio.html',{waitUntil:'domcontentloaded',timeout:30000});
       await page.locator('#studio-title').waitFor();
       await page.evaluate(()=>document.fonts.ready);
-      await page.waitForFunction(() => window.SourceACookieConsent?.ready === true, null, {timeout:10000});
-      if(await page.locator('#sa-cookie-banner').count()!==1) {
-        throw Error(size.name+': clean visitor did not receive the consent banner');
-      }
-      if(size.width===320) {
-        await page.locator('#sa-cookie-reject').click();
-        await page.waitForFunction(() =>
-          window.SourceACookieConsent?.has('analytics') === false &&
-          window.SourceACookieConsent?.has('functional') === false
-        );
-      } else {
-        await page.locator('#sa-cookie-accept-all').click();
-        await page.waitForFunction(() =>
-          window.SourceACookieConsent?.has('analytics') === true &&
-          window.SourceACookieConsent?.has('functional') === true
-        );
-      }
-      const consentState=await page.evaluate(()=>({
-        banner:!!document.querySelector('#sa-cookie-banner'),
-        necessary:window.SourceACookieConsent?.has('necessary')||false,
-        analytics:window.SourceACookieConsent?.has('analytics')||false,
-        functional:window.SourceACookieConsent?.has('functional')||false,
-        stored:JSON.parse(localStorage.getItem('sourcea-cookie-consent-v1')||'null')
-      }));
-      if(consentState.banner || !consentState.necessary || !consentState.stored) {
-        throw Error(size.name+': cookie consent did not persist correctly '+JSON.stringify(consentState));
-      }
       const dimensions=await page.evaluate(()=>({
         innerWidth:window.innerWidth,
         documentWidth:document.documentElement.scrollWidth,
@@ -105,6 +78,33 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       const home = await page.goto(base + '/', {waitUntil:'domcontentloaded'});
       if(home.status()!==200) throw Error(size.name+': public home HTTP '+home.status());
       await page.getByRole('heading', {name:/The next generation of apps, built for what’s next/i}).waitFor();
+      await page.waitForFunction(() => window.SourceACookieConsent?.ready === true, null, {timeout:10000});
+      if(await page.locator('#sa-cookie-banner').count()!==1) {
+        throw Error(size.name+': clean visitor did not receive the consent banner on the public homepage');
+      }
+      if(size.width===320) {
+        await page.locator('#sa-cookie-reject').click();
+        await page.waitForFunction(() =>
+          window.SourceACookieConsent?.has('analytics') === false &&
+          window.SourceACookieConsent?.has('functional') === false
+        );
+      } else {
+        await page.locator('#sa-cookie-accept-all').click();
+        await page.waitForFunction(() =>
+          window.SourceACookieConsent?.has('analytics') === true &&
+          window.SourceACookieConsent?.has('functional') === true
+        );
+      }
+      const consentState=await page.evaluate(()=>({
+        banner:!!document.querySelector('#sa-cookie-banner'),
+        necessary:window.SourceACookieConsent?.has('necessary')||false,
+        analytics:window.SourceACookieConsent?.has('analytics')||false,
+        functional:window.SourceACookieConsent?.has('functional')||false,
+        stored:JSON.parse(localStorage.getItem('sourcea-cookie-consent-v1')||'null')
+      }));
+      if(consentState.banner || !consentState.necessary || !consentState.stored) {
+        throw Error(size.name+': homepage cookie consent did not persist correctly '+JSON.stringify(consentState));
+      }
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
       if(await page.locator('#sa-biz-command.sa-fleet').count()!==1) throw Error(size.name+': live SourceA fleet command console is missing');
