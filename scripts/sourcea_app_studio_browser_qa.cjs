@@ -90,10 +90,27 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
         );
       } else {
         await page.locator('#sa-cookie-accept-all').click();
-        await page.waitForFunction(() =>
-          window.SourceACookieConsent?.has('analytics') === true &&
-          window.SourceACookieConsent?.has('functional') === true
-        );
+        try {
+          await page.waitForFunction(() =>
+            window.SourceACookieConsent?.has('analytics') === true &&
+            window.SourceACookieConsent?.has('functional') === true,
+            null,
+            {timeout:5000}
+          );
+        } catch(error) {
+          const state=await page.evaluate(()=>({
+            api:typeof window.SourceACookieConsent,
+            ready:window.SourceACookieConsent?.ready,
+            consent:window.SourceACookieConsent?.getConsent?.()||null,
+            analytics:window.SourceACookieConsent?.has('analytics'),
+            functional:window.SourceACookieConsent?.has('functional'),
+            acceptButton:document.querySelector('#sa-cookie-accept-all')?.outerHTML||null,
+            banner:document.querySelector('#sa-cookie-banner')?.outerHTML?.slice(0,1400)||null,
+            stored:localStorage.getItem('sourcea-cookie-consent-v1'),
+            classes:document.body.className
+          }));
+          throw Error(size.name+': Accept All did not update consent state; state='+JSON.stringify(state)+'; cause='+error.message);
+        }
       }
       const consentState=await page.evaluate(()=>({
         banner:!!document.querySelector('#sa-cookie-banner'),
