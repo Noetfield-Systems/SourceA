@@ -45,6 +45,33 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       const response=await page.goto(base+'/sourcea/app-studio.html',{waitUntil:'domcontentloaded',timeout:30000});
       await page.locator('#studio-title').waitFor();
       await page.evaluate(()=>document.fonts.ready);
+      await page.waitForFunction(() => window.SourceACookieConsent?.ready === true, null, {timeout:10000});
+      if(await page.locator('#sa-cookie-banner').count()!==1) {
+        throw Error(size.name+': clean visitor did not receive the consent banner');
+      }
+      if(size.width===320) {
+        await page.locator('#sa-cookie-reject').click();
+        await page.waitForFunction(() =>
+          window.SourceACookieConsent?.has('analytics') === false &&
+          window.SourceACookieConsent?.has('functional') === false
+        );
+      } else {
+        await page.locator('#sa-cookie-accept-all').click();
+        await page.waitForFunction(() =>
+          window.SourceACookieConsent?.has('analytics') === true &&
+          window.SourceACookieConsent?.has('functional') === true
+        );
+      }
+      const consentState=await page.evaluate(()=>({
+        banner:!!document.querySelector('#sa-cookie-banner'),
+        necessary:window.SourceACookieConsent?.has('necessary')||false,
+        analytics:window.SourceACookieConsent?.has('analytics')||false,
+        functional:window.SourceACookieConsent?.has('functional')||false,
+        stored:JSON.parse(localStorage.getItem('sourcea-cookie-consent-v1')||'null')
+      }));
+      if(consentState.banner || !consentState.necessary || !consentState.stored) {
+        throw Error(size.name+': cookie consent did not persist correctly '+JSON.stringify(consentState));
+      }
       const dimensions=await page.evaluate(()=>({
         innerWidth:window.innerWidth,
         documentWidth:document.documentElement.scrollWidth,
@@ -65,7 +92,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       const sharePayload=await page.evaluate(()=>window.__studioShareAttempts[0]);
       if(!sharePayload||sharePayload.url!==mirraInvite)throw Error(size.name+': live MIRRA share payload was not dispatched');
       if(!(await page.locator('#studio-share-status').innerText()).includes('Shared'))throw Error(size.name+': share status was not announced');
-      if(errors.length)throw Error(size.name+': JS errors: '+JSON.stringify(errors));
+      if(errors.length)throw Error(size.name+': browser errors: '+JSON.stringify(errors));
       if(size.width<=768){
         const toggle=page.locator('.nav-toggle');
         await toggle.click();
