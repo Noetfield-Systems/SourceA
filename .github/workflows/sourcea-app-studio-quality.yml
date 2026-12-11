@@ -76,7 +76,10 @@ jobs:
           test -s "$DIST/sourcea/sourcea-preferences-panel-v1.css"
           test -s "$DIST/sourcea/data/site-preferences-v1.json"
           grep -q 'sourcea-preferences-v1.js' "$DIST/index.html"
-          ! grep -q 'sourcea-cookie-consent-v1.js' "$DIST/index.html"
+          if grep -q 'sourcea-cookie-consent-v1.js' "$DIST/index.html"; then
+            echo "FAIL: homepage still references the blocked legacy consent asset"
+            exit 1
+          fi
           echo "PASS: PR116 command-center, Fleet console, trust receipts, App Studio and neutral consent assets"
       - uses: actions/setup-node@v4
         with:
