@@ -135,9 +135,9 @@ def build(*, clean: bool = True) -> dict:
     if headers_src.is_file():
         shutil.copy2(headers_src, DIST / "_headers")
 
-    cookie_css_snippet = '<link rel="stylesheet" href="/sourcea/sourcea-cookie-consent-v1.css" />\n'
+    cookie_css_snippet = '<link rel="stylesheet" href="/sourcea/sourcea-preferences-panel-v1.css" />\n'
     cookie_js_snippet = (
-        '<script src="/sourcea/sourcea-cookie-consent-v1.js" defer></script>\n'
+        '<script src="/sourcea/sourcea-preferences-v1.js" defer></script>\n'
         '<script src="/sourcea/sourcea-site-ux-v1.js" defer></script>\n'
     )
     pulse_snippet = '<script src="/sourcea/sourcea-site-pulse-v1.js" defer></script>\n'
@@ -147,15 +147,23 @@ def build(*, clean: bool = True) -> dict:
     shell_snippet = cookie_js_snippet + pulse_snippet + interact_snippet + segment_snippet + auth_nav_snippet
 
     def inject_cookie_css(text: str) -> str:
-        if "sourcea-cookie-consent-v1.css" in text:
+        neutral = "/sourcea/sourcea-preferences-panel-v1.css"
+        legacy = "/sourcea/sourcea-cookie-consent-v1.css"
+        if neutral in text:
             return text
+        if legacy in text:
+            return text.replace(legacy, neutral)
         if "</head>" in text:
             return text.replace("</head>", cookie_css_snippet + "</head>", 1)
         return text
 
     def inject_cookie_js(text: str) -> str:
-        if "sourcea-cookie-consent-v1.js" in text:
+        neutral = "/sourcea/sourcea-preferences-v1.js"
+        legacy = "/sourcea/sourcea-cookie-consent-v1.js"
+        if neutral in text:
             return text
+        if legacy in text:
+            return text.replace(legacy, neutral)
         anchor = '<script src="/sourcea/sourcea-site-pulse-v1.js"'
         if anchor in text:
             return text.replace(anchor, cookie_js_snippet + anchor, 1)
