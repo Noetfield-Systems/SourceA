@@ -72,13 +72,22 @@ jobs:
           grep -q 'https://sourcea-forge-previews.pages.dev/' "$DIST/index.html"
           grep -q '^/apps  /sourcea/app-studio  302$' "$DIST/_redirects"
           grep -q 'independently branded founder projects' "$DIST/sourcea/app-studio.html"
-          echo "PASS: PR116 command-center, Fleet console, trust receipts, App Studio and estimator"
+          test -s "$DIST/sourcea/sourcea-preferences-v1.js"
+          test -s "$DIST/sourcea/sourcea-preferences-panel-v1.css"
+          test -s "$DIST/sourcea/data/site-preferences-v1.json"
+          grep -q 'sourcea-preferences-v1.js' "$DIST/index.html"
+          if grep -q 'sourcea-cookie-consent-v1.js' "$DIST/index.html"; then
+            echo "FAIL: homepage still references the blocked legacy consent asset"
+            exit 1
+          fi
+          echo "PASS: PR116 command-center, Fleet console, trust receipts, App Studio and neutral consent assets"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Validate browser JavaScript syntax
         run: |
           set -euo pipefail
+          node --check sites/SourceA-landing/green-unified/sourcea-preferences-v1.js
           node --check sites/SourceA-landing/green-unified/sourcea-cookie-consent-v1.js
           node --check sites/SourceA-landing/green-unified/sourcea-live-console.js
           node --check sites/SourceA-landing/green-unified/sourcea-hero-console-v1.js
