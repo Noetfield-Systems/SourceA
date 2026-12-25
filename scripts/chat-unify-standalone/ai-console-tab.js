@@ -115,7 +115,7 @@
         '<button type="button" data-aic-view-response="' + esc(row.id) + '">View response</button></article>';
     }).join("");
   }
-  function renderDecision(decision) {
+  function renderDecision(decision, stale) {
     var panel = $("aic-decision");
     var box = $("aic-decision-content");
     if (!panel || !box) return;
@@ -131,7 +131,8 @@
         (item.positions || []).map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul></li>";
     }).join("");
     function items(rows) { return (rows || []).length ? "<ul>" + rows.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : '<p class="aic-empty">None reported.</p>'; }
-    box.innerHTML = '<div class="aic-decision-status"><span>' + esc(data.decision_status) + '</span><p>' + esc(data.decision_summary) + '</p></div>' +
+    box.innerHTML = (stale ? '<div class="aic-status is-warning">New advisor responses were added after this synthesis. Rebuild and parse the decision before exporting.</div>' : '') +
+      '<div class="aic-decision-status"><span>' + esc(data.decision_status) + '</span><p>' + esc(data.decision_summary) + '</p></div>' +
       '<div class="aic-decision-grid"><section><h4>Agreements</h4>' + items(data.agreements) + '</section>' +
       '<section><h4>Disagreements</h4>' + (disagreements ? "<ul>" + disagreements + "</ul>" : '<p class="aic-empty">None reported.</p>') + '</section>' +
       '<section><h4>Evidence gaps</h4>' + items(data.evidence_gaps) + '</section>' +
@@ -148,7 +149,7 @@
       $("aic-task-prompt").value = bundle.task.prompt || "";
     }
     renderResponses();
-    renderDecision(bundle && bundle.decision);
+    renderDecision(bundle && bundle.decision, !!(bundle && bundle.decision_stale));
     updateCounters();
     renderRecent();
   }

@@ -61,3 +61,22 @@ def test_advisor_urls_must_be_https():
         assert "HTTPS" in str(exc)
     else:
         raise AssertionError("HTTP advisor URL should be rejected")
+
+
+def test_follow_up_responses_share_a_round_until_next_synthesis(tmp_path):
+    store = machine.Store(tmp_path / "ai-console-rounds.sqlite3")
+    task_id = store.create_task("Round tracking", "Review a decision.")
+    store.add_response(task_id, "claude", "Claude", "Initial answer", 1)
+    decision = machine.normalize_decision({
+        "decision_status": "CONDITIONAL", "decision_summary": "Review needed.",
+        "targeted_reviews": [{"advisor_id": "grok", "question": "Challenge the risk."}],
+        "execution_package": {},
+    })
+    store.add_decision(task_id, decision, "{}")
+    assert machine._next_round(store, task_id) == 2
+    store.add_response(task_id, "grok", "Grok", "Follow-up answer", 2)
+    assert machine._next_round(store, task_id) == 2
+    store.add_response(task_id, "deepseek", "DeepSeek", "Second follow-up", 2)
+    assert machine._next_round(store, task_id) == 2
+    store.add_decision(task_id, decision, "{}")
+    assert machine._next_round(store, task_id) == 3

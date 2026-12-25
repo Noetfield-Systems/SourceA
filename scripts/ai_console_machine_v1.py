@@ -55,7 +55,7 @@ _runtime: dict[str, Any] = {
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 def _ensure_dirs() -> None:
@@ -277,8 +277,14 @@ class Store:
         task = self.get_task(task_id)
         if not task:
             raise ValueError("Task does not exist.")
-        return {"task": task, "responses": self.get_responses(task_id),
-                "decision": self.latest_decision(task_id), "approval": self.latest_approval(task_id)}
+        responses = self.get_responses(task_id)
+        decision = self.latest_decision(task_id)
+        decision_stale = bool(
+            decision and responses
+            and max(row.get("created_at", "") for row in responses) > decision.get("created_at", "")
+        )
+        return {"task": task, "responses": responses, "decision": decision,
+                "decision_stale": decision_stale, "approval": self.latest_approval(task_id)}
 
 
 def build_initial_prompt(task_prompt: str, advisor: dict[str, Any]) -> str:
@@ -625,7 +631,15 @@ def _start_job(label: str, work) -> dict[str, Any]:
 def _next_round(store: Store, task_id: str) -> int:
     rows = store.get_responses(task_id)
     current = max([int(row.get("round_no") or 1) for row in rows] or [1])
-    return current + 1 if store.latest_decision(task_id) else current
+    decision = store.latest_decision(task_id)
+    if not decision:
+        return current
+    responses_after_decision = [
+        row for row in rows if row.get("created_at", "") > decision.get("created_at", "")
+    ]
+    if responses_after_decision:
+        return max(int(row.get("round_no") or 1) for row in responses_after_decision)
+    return current + 1
 
 
 def handle_get(query: dict[str, Any] | None = None, *, allow_desktop: bool = False) -> dict[str, Any]:
@@ -714,6 +728,9 @@ def handle_post(body: dict[str, Any] | None = None, *, allow_desktop: bool = Fal
         task, decision = store.get_task(task_id), store.latest_decision(task_id)
         if not task or not decision:
             raise ValueError("Create a task and parse a decision before exporting.")
+        latest_response = max(store.get_responses(task_id), key=lambda row: row.get("created_at", ""), default=None)
+        if latest_response and latest_response.get("created_at", "") > decision.get("created_at", ""):
+            raise ValueError("New advisor responses were saved after the latest synthesis. Rebuild and parse the decision before exporting.")
         package_text = render_execution_package(task, decision["data"])
         handoff_text = build_agent_handoff_prompt(task["title"], package_text)
         digest = hashlib.sha256((package_text + "\n" + handoff_text).encode("utf-8")).hexdigest()
