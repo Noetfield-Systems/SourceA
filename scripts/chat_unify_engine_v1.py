@@ -41,6 +41,7 @@ MACHINES = [
     {"id": "plan_registry", "label": "Plan Registry", "engine": "sourcea_plan_registry", "actions": ["count", "next_rows", "lookup"]},
     {"id": "intent_approval", "label": "Intent Approval", "engine": "founder_intent_approval", "actions": ["classify", "critic", "approve"]},
     {"id": "living-chat", "label": "Living chat", "engine": "chat_unify_engine", "actions": ["chat_turn", "multi_agent_run"]},
+    {"id": "ai_console", "label": "AI Console", "engine": "ai_console_machine_v1", "tab": "ai-console", "actions": ["advisor_round", "collect", "synthesize", "targeted_review", "approve_export"]},
 ]
 
 

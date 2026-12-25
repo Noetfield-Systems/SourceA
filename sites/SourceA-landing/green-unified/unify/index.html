@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/assets/agentrun.css" />
   <link rel="stylesheet" href="/sourcea/sourcea.css" />
   <link rel="stylesheet" href="app.css?v=4.9.9" />
+  <link rel="stylesheet" href="ai-console-tab.css?v=1.0.0" />
   <link rel="stylesheet" href="api-station-tab.css?v=1.0.0" />
   <link rel="stylesheet" href="hub-pro-skills-tab.css?v=1.0.0" />
   <link rel="stylesheet" href="connect-tab.css?v=1.0.0" />
@@ -204,6 +205,10 @@
           <button type="button" class="cu-tab cu-tab-vocab" role="tab" id="tab-vocab" aria-selected="false" aria-controls="panel-vocabulary-intelligence" data-tab="vocab" title="Scan repo vocabulary · classify tiers · suggest founder-facing display words">
             <span class="cu-tab-label">Vocabulary Intel</span>
             <span class="cu-tab-sub">scan · classify · suggest</span>
+          </button>
+          <button type="button" class="cu-tab cu-tab-ai-console" role="tab" id="tab-ai-console" aria-selected="false" aria-controls="panel-ai-console" data-tab="ai-console" title="Coordinate independent AI advisors, synthesize disagreement and export a reviewed execution package">
+            <span class="cu-tab-label">AI Console</span>
+            <span class="cu-tab-sub">advisors · decisions</span>
           </button>
         </nav>
       </div>
@@ -818,6 +823,61 @@
       </div>
     </section>
 
+
+    <section class="cu-tab-panel" id="panel-ai-console" role="tabpanel" aria-labelledby="tab-ai-console" hidden>
+      <div class="aic-shell">
+        <div class="aic-section-head">
+          <div><p class="aic-kicker">SourceA machine · AI Console</p><h2 class="cu-section-title">Multi-advisor decision desk</h2>
+            <p>Collect independent reviews, preserve disagreement, synthesize a decision and create a human-approved execution package.</p></div>
+          <div class="aic-actions"><button type="button" class="aic-btn aic-btn-danger" id="aic-stop">Stop automation</button></div>
+        </div>
+        <div class="aic-status" id="ai-console-status">Connecting to the local AI Console machine…</div>
+        <div class="aic-runtime" id="ai-console-runtime">Idle</div>
+        <div class="aic-grid">
+          <div class="aic-main">
+            <section class="aic-card">
+              <div class="aic-section-head"><div><p class="aic-kicker">01 · Task</p><h3>Define the decision</h3><p id="aic-current-task">No task selected</p></div><span class="aic-calibrated" id="aic-response-count">0 responses</span></div>
+              <label class="aic-field">Task title<input id="aic-task-title" maxlength="180" placeholder="e.g. SourceA AI Console integration"></label>
+              <label class="aic-field">Task prompt<textarea id="aic-task-prompt" rows="7" placeholder="Describe the question, context, constraints and decision you need to make…"></textarea></label>
+              <div class="aic-actions"><button type="button" class="aic-btn aic-btn-primary" id="aic-save-task">Save task</button><button type="button" class="aic-btn" id="aic-new-task">New task</button></div>
+            </section>
+            <section class="aic-card">
+              <div class="aic-section-head"><div><p class="aic-kicker">02 · Independent reviews</p><h3>Open advisors and send the brief</h3><p>Each advisor receives the same objective with a distinct role. Browser login remains manual.</p></div></div>
+              <div class="aic-actions"><button type="button" class="aic-btn" id="aic-open-tabs">Open selected advisor tabs</button><button type="button" class="aic-btn aic-btn-primary" id="aic-send-prompts">Send prompts to selected</button></div>
+              <p class="aic-empty">First setup: open tabs, then calibrate each composer once. Keep browser zoom and window size stable.</p>
+            </section>
+            <section class="aic-card">
+              <div class="aic-section-head"><div><p class="aic-kicker">03 · Capture</p><h3>Collect the replies</h3><p>Paste responses manually, capture the clipboard, or use a calibrated visible Copy button.</p></div></div>
+              <label class="aic-field">Advisor<select id="aic-capture-advisor"></select></label>
+              <label class="aic-field">Advisor response<textarea id="aic-response-text" rows="7" placeholder="Paste the full advisor response here…"></textarea></label>
+              <div class="aic-actions"><button type="button" class="aic-btn aic-btn-primary" id="aic-save-response">Save response</button><button type="button" class="aic-btn" id="aic-capture-clipboard">Capture clipboard</button><button type="button" class="aic-btn" id="aic-auto-capture">Auto-copy &amp; capture</button></div>
+              <div class="aic-response-list" id="aic-responses"></div>
+            </section>
+            <section class="aic-card">
+              <div class="aic-section-head"><div><p class="aic-kicker">04 · Synthesis and decision</p><h3>Reason across the collected evidence</h3><p>The reasoning advisor sees all saved responses and must return the structured decision schema.</p></div></div>
+              <label class="aic-field">Reasoning advisor<select id="aic-reasoning-advisor"></select></label>
+              <div class="aic-actions"><button type="button" class="aic-btn aic-btn-primary" id="aic-build-synthesis">Build synthesis prompt</button><button type="button" class="aic-btn" id="aic-copy-synthesis">Copy prompt</button><button type="button" class="aic-btn" id="aic-send-synthesis">Send to advisor</button></div>
+              <label class="aic-field">Synthesis prompt<textarea id="aic-synthesis-prompt" rows="9" placeholder="Build the synthesis prompt after saving advisor responses…"></textarea></label>
+              <div class="aic-actions"><button type="button" class="aic-btn aic-btn-primary" id="aic-parse-decision">Parse latest response</button><button type="button" class="aic-btn" id="aic-targeted-reviews">Send targeted reviews</button></div>
+              <div class="aic-decision" id="aic-decision" hidden><h3>Structured decision</h3><div id="aic-decision-content"></div></div>
+            </section>
+            <section class="aic-card">
+              <div class="aic-section-head"><div><p class="aic-kicker">05 · Human approval</p><h3>Export a bounded execution package</h3><p>Approval authorizes export only. This machine does not execute code, dispatch a coding agent, or deploy.</p></div></div>
+              <label class="aic-approval"><input type="checkbox" id="aic-human-approval"><span>I have reviewed the decision, unresolved disagreements, evidence gaps, risks and acceptance criteria. I approve exporting this exact package.</span></label>
+              <div class="aic-actions"><button type="button" class="aic-btn aic-btn-primary" id="aic-export-package">Approve &amp; export package</button></div>
+              <div class="aic-export-result" id="aic-export-result" hidden><p id="aic-export-path"></p><label class="aic-field">Coding-agent handoff<textarea id="aic-handoff" rows="8" readonly></textarea></label><button type="button" class="aic-btn" id="aic-copy-handoff">Copy handoff prompt</button></div>
+            </section>
+          </div>
+          <aside class="aic-side">
+            <section class="aic-card"><div class="aic-section-head"><div><p class="aic-kicker">Advisor roster</p><h3>Independent roles</h3><p>Enable the reviewers for this task and tailor their role prompts.</p></div></div><div class="aic-advisors" id="aic-advisors"></div><div class="aic-actions"><button type="button" class="aic-btn" id="aic-save-advisors">Save advisor setup</button></div></section>
+            <section class="aic-card"><div class="aic-section-head"><div><p class="aic-kicker">Local history</p><h3>Recent tasks</h3></div></div><div class="aic-recent" id="aic-recent"><p class="aic-empty">Loading task history…</p></div></section>
+            <section class="aic-card"><div class="aic-section-head"><div><p class="aic-kicker">Machine activity</p><h3>Recent actions</h3></div></div><pre id="ai-console-log" class="cu-founder-out">Ready.</pre></section>
+          </aside>
+        </div>
+        <div class="aic-modal" id="aic-response-view" hidden><div class="aic-modal-card"><div class="aic-section-head"><h3 id="aic-response-view-title">Saved response</h3><button type="button" class="aic-btn" id="aic-close-response">Close</button></div><pre id="aic-response-view-body"></pre></div></div>
+      </div>
+    </section>
+
     <section class="cu-connect cu-tab-panel" id="panel-connect" role="tabpanel" aria-labelledby="tab-connect" hidden>
       <div class="cu-connect-hero">
         <p class="cu-kicker">Connect · integration hub</p>
@@ -898,6 +958,7 @@
   <script src="unify-demo-boot.js?v=4.9.9-split4"></script>
   <script src="unify-web-boot.js?v=4.9.9"></script>
   <script src="forge-quality-bridge.js?v=2.8.3"></script>
+  <script src="ai-console-tab.js?v=1.0.0"></script>
   <script src="app.js?v=4.9.9-split3" defer></script>
 </body>
 </html>

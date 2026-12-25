@@ -140,6 +140,24 @@ class ChatUnifyHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def _ai_console_local_request(self) -> bool:
+        if os.environ.get("CHAT_UNIFY_CLOUD") == "1" or os.environ.get("RAILWAY_ENVIRONMENT"):
+            return False
+        client_ip = str(self.client_address[0]).split("%", 1)[0]
+        if client_ip not in {"127.0.0.1", "::1", "::ffff:127.0.0.1"}:
+            return False
+        host_header = str(self.headers.get("Host") or "")
+        host = urlparse("//" + host_header).hostname
+        host_port = urlparse("//" + host_header).port
+        if host not in {"127.0.0.1", "localhost", "::1"} or host_port != PORT:
+            return False
+        origin = self.headers.get("Origin")
+        if origin:
+            parsed_origin = urlparse(origin)
+            if parsed_origin.scheme != "http" or parsed_origin.hostname not in {"127.0.0.1", "localhost", "::1"} or parsed_origin.port != PORT:
+                return False
+        return True
+
     def do_OPTIONS(self):
         self.send_response(204)
         cors_headers(self)
@@ -156,6 +174,19 @@ class ChatUnifyHandler(BaseHTTPRequestHandler):
             self.send_header("Location", f"/?{bust}")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
+            return
+        if path == "/api/ai-console/v1":
+            if not self._ai_console_local_request():
+                self._json(403, {"ok": False, "error": "AI_CONSOLE_LOCAL_ONLY", "message": "AI Console is available only inside the local SourceA desktop app."})
+                return
+            qs = parse_qs(urlparse(self.path).query)
+            query_args = {key: values[-1] for key, values in qs.items() if values}
+            try:
+                from ai_console_machine_v1 import handle_get  # noqa: WPS433
+                result = handle_get(query_args, allow_desktop=True)
+                self._json(200, result)
+            except Exception as exc:
+                self._json(400, {"ok": False, "error": type(exc).__name__, "message": str(exc)[:500]})
             return
         if path == "/health":
             from founder_glance_cockpit_v1 import build_ui_contract  # noqa: WPS433
@@ -429,6 +460,22 @@ class ChatUnifyHandler(BaseHTTPRequestHandler):
 
             result = handle_post(app_id="chat-unify", body=body)
             self._json(200 if result.get("ok") else 400, result)
+            return
+        if path == "/api/ai-console/v1":
+            if not self._ai_console_local_request():
+                self._json(403, {"ok": False, "error": "AI_CONSOLE_LOCAL_ONLY", "message": "AI Console is available only inside the local SourceA desktop app."})
+                return
+            length = int(self.headers.get("Content-Length", 0))
+            raw = self.rfile.read(length) if length else b"{}"
+            try:
+                body = json.loads(raw.decode("utf-8"))
+                from ai_console_machine_v1 import handle_post  # noqa: WPS433
+                result = handle_post(body, allow_desktop=True)
+                self._json(200 if result.get("ok") else 400, result)
+            except PermissionError as exc:
+                self._json(403, {"ok": False, "error": "permission_denied", "message": str(exc)[:500]})
+            except Exception as exc:
+                self._json(400, {"ok": False, "error": type(exc).__name__, "message": str(exc)[:500]})
             return
         if path == "/api/chat-unify-engine/v1":
             length = int(self.headers.get("Content-Length", 0))

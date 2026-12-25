@@ -13,102 +13,254 @@
   "one_law": "Classify founder intent → pick machine tab + agent team + ROI model — never random default.",
   "intents": {
     "verify": {
-      "keywords": ["verify", "pass", "block", "gate", "truth", "valid", "check reply", "founder loop"],
+      "keywords": [
+        "verify",
+        "pass",
+        "block",
+        "gate",
+        "truth",
+        "valid",
+        "check reply",
+        "founder loop"
+      ],
       "machine": "founder",
-      "agents": ["verifier"],
+      "agents": [
+        "verifier"
+      ],
       "work_tier": "check",
       "task_kind": "evaluate"
     },
     "audit": {
-      "keywords": ["audit", "trace", "claim", "receipt", "red flag", "atom", "ord", "disk proof"],
+      "keywords": [
+        "audit",
+        "trace",
+        "claim",
+        "receipt",
+        "red flag",
+        "atom",
+        "ord",
+        "disk proof"
+      ],
       "machine": "ord",
-      "agents": ["verifier"],
+      "agents": [
+        "verifier"
+      ],
       "work_tier": "check",
       "task_kind": "evaluate"
     },
     "plan": {
-      "keywords": ["plan", "roadmap", "break down", "strategy", "mission", "steps", "architecture", "design"],
+      "keywords": [
+        "plan",
+        "roadmap",
+        "break down",
+        "strategy",
+        "mission",
+        "steps",
+        "architecture",
+        "design"
+      ],
       "machine": "forge",
-      "agents": ["planner"],
+      "agents": [
+        "planner"
+      ],
       "work_tier": "reason",
       "task_kind": "aggregate"
     },
     "build": {
-      "keywords": ["build", "implement", "code", "fix", "patch", "refactor", "ship", "deploy", "feature"],
+      "keywords": [
+        "build",
+        "implement",
+        "code",
+        "fix",
+        "patch",
+        "refactor",
+        "ship",
+        "deploy",
+        "feature"
+      ],
       "machine": "api",
-      "agents": ["builder"],
+      "agents": [
+        "builder"
+      ],
       "work_tier": "build",
       "task_kind": "code_gen"
     },
     "act": {
-      "keywords": ["execute", "run", "dispatch", "cloud worker", "railway", "act now", "proceed"],
+      "keywords": [
+        "execute",
+        "run",
+        "dispatch",
+        "cloud worker",
+        "railway",
+        "act now",
+        "proceed"
+      ],
       "machine": "connect",
-      "agents": ["builder"],
+      "agents": [
+        "builder"
+      ],
       "work_tier": "act",
       "task_kind": "code_gen"
     },
     "proof": {
-      "keywords": ["proof pack", "seal", "deliver", "evidence", "mvp proof"],
+      "keywords": [
+        "proof pack",
+        "seal",
+        "deliver",
+        "evidence",
+        "mvp proof"
+      ],
       "machine": "proofpack",
-      "agents": ["verifier", "builder"],
+      "agents": [
+        "verifier",
+        "builder"
+      ],
       "work_tier": "check",
       "task_kind": "evaluate"
     },
     "decide": {
-      "keywords": ["approve", "decision", "scope", "form", "pick", "founder submit"],
+      "keywords": [
+        "approve",
+        "decision",
+        "scope",
+        "form",
+        "pick",
+        "founder submit"
+      ],
       "machine": "form",
-      "agents": ["planner", "verifier"],
+      "agents": [
+        "planner",
+        "verifier"
+      ],
       "work_tier": "reason",
       "task_kind": "aggregate"
     },
     "research": {
-      "keywords": ["research", "compare", "market", "", "summarize", "explain"],
+      "keywords": [
+        "research",
+        "compare",
+        "market",
+        "",
+        "summarize",
+        "explain"
+      ],
       "machine": "home",
-      "agents": ["planner"],
+      "agents": [
+        "planner"
+      ],
       "work_tier": "reason",
       "task_kind": "research"
     },
     "unify": {
-      "keywords": ["unify", "paste", "session", "merge brief", "transcript", "library"],
+      "keywords": [
+        "unify",
+        "paste",
+        "session",
+        "merge brief",
+        "transcript",
+        "library"
+      ],
       "machine": "home",
-      "agents": ["builder"],
+      "agents": [
+        "builder"
+      ],
       "work_tier": "bulk",
       "task_kind": "ui_gen"
     },
     "vocabulary": {
-      "keywords": ["vocabulary", "terminology", "tier", "scan repo", "display word"],
+      "keywords": [
+        "vocabulary",
+        "terminology",
+        "tier",
+        "scan repo",
+        "display word"
+      ],
       "machine": "vocab",
-      "agents": ["verifier"],
+      "agents": [
+        "verifier"
+      ],
       "work_tier": "check",
       "task_kind": "evaluate"
     },
     "connect": {
-      "keywords": ["webhook", "n8n", "integration", "hook", "cursor plugin", "wire stack"],
+      "keywords": [
+        "webhook",
+        "n8n",
+        "integration",
+        "hook",
+        "cursor plugin",
+        "wire stack"
+      ],
       "machine": "connect",
-      "agents": ["builder"],
+      "agents": [
+        "builder"
+      ],
       "work_tier": "build",
       "task_kind": "code_gen"
     },
     "chat": {
-      "keywords": ["hello", "help", "what", "how", "why", "question"],
+      "keywords": [
+        "hello",
+        "help",
+        "what",
+        "how",
+        "why",
+        "question"
+      ],
       "machine": "living-chat",
-      "agents": ["builder"],
+      "agents": [
+        "builder"
+      ],
       "work_tier": "bulk",
       "task_kind": "ui_gen"
     },
     "multi": {
-      "keywords": ["end to end", "full stack", "planner builder verifier", "multi agent", "whole flow", "from idea to ship"],
+      "keywords": [
+        "end to end",
+        "full stack",
+        "planner builder verifier",
+        "multi agent",
+        "whole flow",
+        "from idea to ship"
+      ],
       "machine": "living-chat",
-      "agents": ["planner", "builder", "verifier"],
+      "agents": [
+        "planner",
+        "builder",
+        "verifier"
+      ],
       "work_tier": "build",
       "task_kind": "aggregate",
       "force_multi": true
+    },
+    "advisor_orchestration": {
+      "keywords": [
+        "ai console",
+        "multi advisor",
+        "multiple advisors",
+        "advisor review",
+        "independent reviews",
+        "synthesize advisors",
+        "advisor synthesis",
+        "second opinion"
+      ],
+      "machine": "ai-console",
+      "agents": [
+        "planner",
+        "verifier"
+      ],
+      "work_tier": "reason",
+      "task_kind": "aggregate"
     }
   },
   "complexity_boost": {
     "min_chars_multi": 420,
     "min_lines_multi": 12,
-    "multi_agents": ["planner", "builder", "verifier"]
+    "multi_agents": [
+      "planner",
+      "builder",
+      "verifier"
+    ]
   },
   "task_kind_model_lane": {
     "research": "gemini_context",

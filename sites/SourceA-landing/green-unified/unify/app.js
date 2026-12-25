@@ -1894,7 +1894,7 @@
   }
 
   function switchTab(tabId) {
-    const tabs = ["home", "start", "forge-ide", "forge", "connect", "founder", "ord", "form", "api", "hubpro", "proofpack", "vocab"];
+    const tabs = ["home", "start", "forge-ide", "forge", "connect", "founder", "ord", "form", "api", "hubpro", "proofpack", "vocab", "ai-console"];
     const webPath = window.__cuWebPath ? window.__cuWebPath() : null;
     const blockedInDemo = webPath?.isDemo && (tabId === "forge-ide" || tabId === "vocab");
     const active = !blockedInDemo && tabs.includes(tabId) ? tabId : "home";
@@ -1923,7 +1923,9 @@
                       ? "panel-proof-pack"
                       : id === "vocab"
                         ? "panel-vocabulary-intelligence"
-                        : "panel-hub-pro";
+                        : id === "ai-console"
+                          ? "panel-ai-console"
+                          : "panel-hub-pro";
       const panel = $(panelId);
       const isActive = id === active;
       btn?.classList.toggle("cu-tab-active", isActive);
@@ -1950,6 +1952,9 @@
     }
     if (active === "start" && window.sinaLoadPlatformHome) {
       window.sinaLoadPlatformHome();
+    }
+    if (active === "ai-console" && window.sinaLoadAiConsole) {
+      window.sinaLoadAiConsole();
     }
     try {
       localStorage.setItem("chat-unify-active-tab-v1", active);
@@ -1981,7 +1986,7 @@
       const saved = localStorage.getItem("chat-unify-active-tab-v1");
       const known = webPath?.isDemo
         ? ["start", "connect", "forge", "founder", "ord", "form", "api", "hubpro", "proofpack"]
-        : ["start", "forge-ide", "connect", "forge", "founder", "ord", "form", "api", "hubpro", "proofpack", "vocab"];
+        : ["start", "forge-ide", "connect", "forge", "founder", "ord", "form", "api", "hubpro", "proofpack", "vocab", "ai-console"];
       if (hash && known.includes(hash)) switchTab(hash);
       else if (saved && known.includes(saved)) switchTab(saved);
       else switchTab(webPath?.isWeb ? "home" : "forge-ide");
