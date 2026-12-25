@@ -151,6 +151,8 @@ def route_request(
     if explicit_agent and explicit_agent not in ("auto", "smart"):
         agent_team = [explicit_agent]
     machine_id = explicit_machine or str(spec.get("machine") or "living-chat")
+    machine_row = _machine_row(machine_id)
+    machine_tab = str(machine_row.get("tab") or machine_id)
     work_tier = str(spec.get("work_tier") or "bulk")
     task_kind = str(spec.get("task_kind") or "")
     tier_map = ssot.get("tier_to_forge_role") if isinstance(ssot.get("tier_to_forge_role"), dict) else {}
@@ -181,8 +183,8 @@ def route_request(
         "at": _now(),
         "intent": intent,
         "confidence": confidence,
-        "machine": _machine_row(machine_id),
-        "machine_tab": machine_id,
+        "machine": machine_row,
+        "machine_tab": machine_tab,
         "agent_team": agent_team,
         "primary_agent": primary_agent,
         "use_multi_agent": use_multi,
