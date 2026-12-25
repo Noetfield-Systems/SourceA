@@ -40,6 +40,7 @@ UI_VERSION = "4.9.9"
 UI_FEATURES = (
     "chat_unify_engine",
     "chat_unify_smart_router",
+    "ai_console",
     "multi_agent",
     "choosable_agents",
     "machines_rail",
