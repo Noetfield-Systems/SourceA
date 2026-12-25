@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import platform
 import re
 import sqlite3
@@ -28,7 +29,7 @@ DATABASE_PATH = APP_DIR / "console.sqlite3"
 EXPORT_DIR = APP_DIR / "exports"
 APPROVAL_DIR = APP_DIR / "approvals"
 MACHINE_ID = "ai_console"
-MACHINE_VERSION = "1.0.0"
+MACHINE_VERSION = "1.1.0"
 MAX_ADVISORS = 20
 MAX_TASK_CHARS = 120_000
 MAX_RESPONSE_CHARS = 500_000
@@ -58,10 +59,102 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
+def _canonical_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _write_private(path: Path, content: str) -> None:
+    """Atomically write workspace data with owner-only permissions on POSIX."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        if os.name == "posix":
+            os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+        if os.name == "posix":
+            os.chmod(path, 0o600)
+    except Exception:
+        try:
+            temporary.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 def _ensure_dirs() -> None:
-    APP_DIR.mkdir(parents=True, exist_ok=True)
-    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-    APPROVAL_DIR.mkdir(parents=True, exist_ok=True)
+    for path in (APP_DIR, EXPORT_DIR, APPROVAL_DIR):
+        path.mkdir(parents=True, exist_ok=True)
+        if os.name == "posix":
+            try:
+                os.chmod(path, 0o700)
+            except OSError:
+                pass
+
+
+def _audit_hash(row: dict[str, Any]) -> str:
+    fields = ("seq", "event_id", "task_id", "event_type", "payload_json", "previous_hash", "created_at")
+    material = {key: row.get(key) for key in fields}
+    return hashlib.sha256(_canonical_json(material).encode("utf-8")).hexdigest()
+
+
+def build_export_manifest(task_id: str, decision_id: str, export_scope: str,
+                          contents: dict[str, str], created_at: str | None = None) -> dict[str, Any]:
+    file_hashes = {
+        name: hashlib.sha256(value.encode("utf-8")).hexdigest()
+        for name, value in sorted(contents.items())
+    }
+    core = {
+        "schema": "sourcea-ai-console-export-manifest-v1",
+        "task_id": task_id,
+        "decision_id": decision_id,
+        "created_at": created_at or utc_now(),
+        "export_scope": export_scope,
+        "files": file_hashes,
+    }
+    digest = hashlib.sha256(_canonical_json(core).encode("utf-8")).hexdigest()
+    return {**core, "bundle_sha256": digest}
+
+
+def verify_export_bundle(directory: Path) -> dict[str, Any]:
+    errors: list[str] = []
+    manifest: dict[str, Any] = {}
+    try:
+        manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+        if manifest.get("schema") != "sourcea-ai-console-export-manifest-v1":
+            errors.append("Unsupported export manifest schema.")
+        files = manifest.get("files")
+        if not isinstance(files, dict) or not files:
+            errors.append("Export manifest has no file digests.")
+            files = {}
+        allowed = {"execution_package.md", "agent_handoff_prompt.md", "decision.json", "advisor_responses.json"}
+        for name, expected in files.items():
+            if name not in allowed:
+                errors.append(f"Unexpected bundle file: {name}")
+                continue
+            target = directory / name
+            if not target.is_file():
+                errors.append(f"Missing bundle file: {name}")
+                continue
+            actual = hashlib.sha256(target.read_bytes()).hexdigest()
+            if actual != expected:
+                errors.append(f"Digest mismatch: {name}")
+        core = {key: manifest.get(key) for key in ("schema", "task_id", "decision_id", "created_at", "export_scope", "files")}
+        expected_bundle = hashlib.sha256(_canonical_json(core).encode("utf-8")).hexdigest()
+        if manifest.get("bundle_sha256") != expected_bundle:
+            errors.append("Bundle digest mismatch.")
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        errors.append(f"Manifest unreadable: {type(exc).__name__}")
+    return {
+        "verified": not errors,
+        "errors": errors,
+        "bundle_sha256": manifest.get("bundle_sha256"),
+        "file_count": len(manifest.get("files") or {}) if isinstance(manifest.get("files"), dict) else 0,
+    }
 
 
 def _log(message: str) -> None:
@@ -107,9 +200,7 @@ def save_advisors(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     normalized = [_normalize_advisor(row) for row in rows]
     _validate_advisors(normalized)
     _ensure_dirs()
-    temp = CONFIG_PATH.with_suffix(".tmp")
-    temp.write_text(json.dumps({"version": 1, "advisors": normalized}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(CONFIG_PATH)
+    _write_private(CONFIG_PATH, json.dumps({"version": 1, "advisors": normalized}, ensure_ascii=False, indent=2) + "\n")
     return normalized
 
 
@@ -143,13 +234,20 @@ def _public_advisor(row: dict[str, Any]) -> dict[str, Any]:
 
 class Store:
     def __init__(self, path: Path = DATABASE_PATH) -> None:
-        _ensure_dirs()
-        self.path = path
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = Path(path)
+        if self.path.resolve() == DATABASE_PATH.resolve():
+            _ensure_dirs()
+        else:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=15)
+        if os.name == "posix" and self.path.exists():
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA busy_timeout = 15000")
@@ -178,16 +276,40 @@ class Store:
                     id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
                     decision_id TEXT NOT NULL, content_sha256 TEXT NOT NULL, export_path TEXT NOT NULL, created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS audit_events (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id TEXT NOT NULL UNIQUE,
+                    task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+                    event_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    previous_hash TEXT NOT NULL,
+                    event_hash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TRIGGER IF NOT EXISTS ai_console_audit_no_update
+                    BEFORE UPDATE ON audit_events
+                    BEGIN SELECT RAISE(ABORT, 'AI Console audit events are append-only'); END;
+                CREATE TRIGGER IF NOT EXISTS ai_console_audit_no_delete
+                    BEFORE DELETE ON audit_events
+                    BEGIN SELECT RAISE(ABORT, 'AI Console audit events are append-only'); END;
             """)
+            schema_version = conn.execute("PRAGMA user_version").fetchone()[0]
+            if schema_version > 1:
+                raise RuntimeError(f"AI Console database schema {schema_version} is newer than this app.")
+            conn.execute("PRAGMA user_version = 1")
 
     def create_task(self, title: str, prompt: str) -> str:
         prompt = (prompt or "").strip()
         if not prompt or len(prompt) > MAX_TASK_CHARS:
             raise ValueError("Task prompt is required and must be under 120,000 characters.")
         task_id, now = uuid.uuid4().hex, utc_now()
+        title = (title or "").strip()[:180] or "Untitled task"
         with self._connect() as conn:
             conn.execute("INSERT INTO tasks(id,title,prompt,status,created_at,updated_at) VALUES(?,?,?,?,?,?)",
-                         (task_id, (title.strip() or "Untitled task")[:180], prompt, "IN_PROGRESS", now, now))
+                         (task_id, title, prompt, "IN_PROGRESS", now, now))
+        self.record_event("task.created", task_id, {
+            "title": title, "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        })
         return task_id
 
     def get_task(self, task_id: str) -> dict[str, Any] | None:
@@ -204,9 +326,13 @@ class Store:
             raise ValueError("The task prompt is locked after responses are collected. Create a new task.")
         if not prompt or len(prompt) > MAX_TASK_CHARS:
             raise ValueError("Task prompt is required and must be under 120,000 characters.")
+        title = (title or "").strip()[:180] or "Untitled task"
         with self._connect() as conn:
             conn.execute("UPDATE tasks SET title=?,prompt=?,updated_at=? WHERE id=?",
-                         ((title.strip() or "Untitled task")[:180], prompt, utc_now(), task_id))
+                         (title, prompt, utc_now(), task_id))
+        self.record_event("task.updated", task_id, {
+            "title": title, "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        })
 
     def get_responses(self, task_id: str) -> list[dict[str, Any]]:
         with self._connect() as conn:
@@ -228,6 +354,11 @@ class Store:
                             VALUES(?,?,?,?,?,?,?,?)""",
                          (response_id, task_id, advisor_id, advisor_name, round_no, response_kind[:40], body, now))
             conn.execute("UPDATE tasks SET updated_at=? WHERE id=?", (now, task_id))
+        self.record_event("response.saved", task_id, {
+            "response_id": response_id, "advisor_id": advisor_id, "round_no": round_no,
+            "response_kind": response_kind[:40], "character_count": len(body),
+            "body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+        })
         return response_id
 
     def latest_response(self, task_id: str, advisor_id: str) -> dict[str, Any] | None:
@@ -252,6 +383,10 @@ class Store:
                          (decision_id, task_id, decision["decision_status"], decision["decision_summary"], raw_text,
                           json.dumps(decision, ensure_ascii=False), now))
             conn.execute("UPDATE tasks SET status=?,updated_at=? WHERE id=?", (decision["decision_status"], now, task_id))
+        self.record_event("decision.parsed", task_id, {
+            "decision_id": decision_id, "decision_status": decision["decision_status"],
+            "decision_sha256": hashlib.sha256(_canonical_json(decision).encode("utf-8")).hexdigest(),
+        })
         return decision_id
 
     def latest_approval(self, task_id: str) -> dict[str, Any] | None:
@@ -265,6 +400,10 @@ class Store:
             conn.execute("INSERT INTO approvals(id,task_id,decision_id,content_sha256,export_path,created_at) VALUES(?,?,?,?,?,?)",
                          (approval_id, task_id, decision_id, content_hash, export_path, now))
             conn.execute("UPDATE tasks SET status='HUMAN_APPROVED_EXPORT',updated_at=? WHERE id=?", (now, task_id))
+        self.record_event("export.approved", task_id, {
+            "approval_id": approval_id, "decision_id": decision_id,
+            "content_sha256": content_hash, "export_path": export_path,
+        })
         return approval_id
 
     def list_recent_tasks(self, limit: int = 40) -> list[dict[str, Any]]:
@@ -272,6 +411,48 @@ class Store:
             rows = conn.execute("SELECT id,title,status,created_at,updated_at FROM tasks ORDER BY updated_at DESC LIMIT ?",
                                 (max(1, min(int(limit), 50)),)).fetchall()
         return [dict(row) for row in rows]
+
+    def record_event(self, event_type: str, task_id: str | None, payload: dict[str, Any]) -> str:
+        event_id, created_at = uuid.uuid4().hex, utc_now()
+        payload_json = _canonical_json(payload)
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            previous = conn.execute("SELECT seq,event_hash FROM audit_events ORDER BY seq DESC LIMIT 1").fetchone()
+            previous_hash = previous["event_hash"] if previous else ""
+            seq = int(previous["seq"]) + 1 if previous else 1
+            event = {
+                "seq": seq, "event_id": event_id, "task_id": task_id,
+                "event_type": event_type[:80], "payload_json": payload_json,
+                "previous_hash": previous_hash, "created_at": created_at,
+            }
+            event_hash = _audit_hash(event)
+            conn.execute(
+                """INSERT INTO audit_events(seq,event_id,task_id,event_type,payload_json,previous_hash,event_hash,created_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (seq, event_id, task_id, event_type[:80], payload_json, previous_hash, event_hash, created_at),
+            )
+        return event_hash
+
+    def audit_status(self) -> dict[str, Any]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM audit_events ORDER BY seq").fetchall()
+            quick_check = conn.execute("PRAGMA quick_check").fetchone()[0]
+        expected_previous = ""
+        errors: list[str] = []
+        for row in rows:
+            event = dict(row)
+            if event["previous_hash"] != expected_previous:
+                errors.append(f"Audit chain break at event {event['seq']}.")
+            if event["event_hash"] != _audit_hash(event):
+                errors.append(f"Audit event {event['seq']} digest mismatch.")
+            expected_previous = event["event_hash"]
+        if quick_check != "ok":
+            errors.append(f"SQLite quick_check: {quick_check}")
+        return {
+            "verified": not errors, "event_count": len(rows),
+            "head_sha256": expected_previous, "database_integrity": quick_check,
+            "errors": errors[:20],
+        }
 
     def task_bundle(self, task_id: str) -> dict[str, Any]:
         task = self.get_task(task_id)
@@ -447,10 +628,15 @@ def render_execution_package(task: dict[str, Any], decision: dict[str, Any]) -> 
         f"- **{row.get('topic')}** (impact: {row.get('impact')}): " + "; ".join(row.get("positions") or [])
         for row in decision.get("disagreements") or []
     ) or "- None reported."
+    decision_status = str(decision.get("decision_status", "NEEDS_EVIDENCE"))
+    export_scope = "implementation_candidate" if decision_status == "READY_FOR_EXECUTION" else "review_only"
     sections = [
         f"# Execution Package: {task['title']}",
-        "> Generated by SourceA AI Console. Human approval recorded for this exact package.",
-        "## Decision Status", str(decision.get("decision_status", "NEEDS_EVIDENCE")),
+        "> Generated by SourceA AI Console. Human approval recorded for this exact export only.",
+        "## Export Scope", export_scope,
+        ("This package is an implementation candidate only; execution still requires separate authorization." if export_scope == "implementation_candidate"
+         else "REVIEW ONLY — this decision is not implementation-ready. Do not modify code or execute work from this package."),
+        "## Decision Status", decision_status,
         "## Decision Summary", str(decision.get("decision_summary") or ""),
         "## Original Objective", str(task["prompt"]),
         "## Implementation Objective", package.get("objective") or "Not specified; clarify before implementation.",
@@ -469,20 +655,24 @@ def render_execution_package(task: dict[str, Any], decision: dict[str, Any]) -> 
     return "\n\n".join(sections) + "\n"
 
 
-def build_agent_handoff_prompt(task_title: str, package_text: str) -> str:
-    return f"""You are the implementation agent for the task below. Work in the repository/workspace already provided by the user.
-
-WORKING RULES
-- Inspect the existing repository and identify relevant modules, conventions, and tests first.
-- Implement the approved specification in the smallest coherent change set.
-- Reuse existing architecture; do not invent requirements or expose secrets, credentials, or browser-session data.
-- Do not push, deploy, publish, or perform irreversible external actions unless separately instructed.
-- Add or update tests and run the relevant test suite.
-- Report changed files, tests and results, and known limitations.
+def build_agent_handoff_prompt(task_title: str, package_text: str, *, implementation_candidate: bool = False) -> str:
+    if implementation_candidate:
+        instructions = """You are preparing an implementation proposal for the task below.
+- First inspect the repository, architecture, conventions, and existing tests.
+- Treat this as an implementation candidate, not authorization to execute, push, publish, or deploy.
+- Make changes only when the founder separately authorizes implementation in the active workflow.
+- Reuse existing architecture; do not invent requirements or expose secrets or session data.
+- Add or update tests and report exact results and limitations."""
+    else:
+        instructions = """REVIEW ONLY — DO NOT IMPLEMENT.
+- Do not edit files, execute commands that mutate the repository, dispatch agents, push, publish, or deploy.
+- Identify unresolved evidence, conditions, decisions, risks, and acceptance criteria.
+- Return a review report with blockers, recommended next checks, and the precise decision needed to leave review-only status."""
+    return f"""{instructions}
 
 TASK: {task_title}
 
-APPROVED EXECUTION SPECIFICATION
+EXPORTED SPECIFICATION
 {package_text}
 """
 
@@ -656,12 +846,14 @@ def handle_get(query: dict[str, Any] | None = None, *, allow_desktop: bool = Fal
             "machine_id": MACHINE_ID, "label": "AI Console",
             "advisors": [_public_advisor(row) for row in load_advisors()],
             "recent_tasks": store.list_recent_tasks(), "runtime": runtime,
+            "audit": store.audit_status(),
             "desktop": {"local_app": bool(allow_desktop), "supported_os": supported_os,
+                        "operating_system": platform.system(),
                         "dependencies_ready": _desktop_tools_ready(),
                         "automation_ready": bool(allow_desktop and supported_os and _desktop_tools_ready()),
                         "browser_method": "visible_browser_ui", "provider_api_access": False,
                         "dom_or_page_scraping": False},
-            "storage": {"mode": "local", "location": "~/.sina/ai-console/"},
+            "storage": {"mode": "local", "location": "~/.sina/ai-console/", "private_permissions": os.name == "posix"},
         }
     if action == "task":
         task_id = str(query.get("task_id") or "").strip()
@@ -694,6 +886,9 @@ def handle_post(body: dict[str, Any] | None = None, *, allow_desktop: bool = Fal
             previous = existing.get(str(incoming.get("id") or ""), {})
             merged.append({**previous, **incoming})
         saved = save_advisors(merged)
+        store.record_event("advisors.updated", None, {
+            "advisor_count": len(saved), "enabled_ids": [row["id"] for row in saved if row["enabled"]]
+        })
         return {"ok": True, "advisors": [_public_advisor(row) for row in saved]}
     if action == "save_response":
         task_id = str(body.get("task_id") or "").strip()
@@ -728,28 +923,57 @@ def handle_post(body: dict[str, Any] | None = None, *, allow_desktop: bool = Fal
         task, decision = store.get_task(task_id), store.latest_decision(task_id)
         if not task or not decision:
             raise ValueError("Create a task and parse a decision before exporting.")
-        latest_response = max(store.get_responses(task_id), key=lambda row: row.get("created_at", ""), default=None)
+        audit = store.audit_status()
+        if not audit["verified"]:
+            raise RuntimeError("The local audit chain or SQLite integrity check failed. Export is blocked.")
+        responses = store.get_responses(task_id)
+        latest_response = max(responses, key=lambda row: row.get("created_at", ""), default=None)
         if latest_response and latest_response.get("created_at", "") > decision.get("created_at", ""):
             raise ValueError("New advisor responses were saved after the latest synthesis. Rebuild and parse the decision before exporting.")
-        package_text = render_execution_package(task, decision["data"])
-        handoff_text = build_agent_handoff_prompt(task["title"], package_text)
-        digest = hashlib.sha256((package_text + "\n" + handoff_text).encode("utf-8")).hexdigest()
+        decision_data = decision["data"]
+        implementation_candidate = decision_data.get("decision_status") == "READY_FOR_EXECUTION"
+        export_scope = "implementation_candidate" if implementation_candidate else "review_only"
+        package_text = render_execution_package(task, decision_data)
+        handoff_text = build_agent_handoff_prompt(task["title"], package_text,
+                                                  implementation_candidate=implementation_candidate)
         safe_name = re.sub(r"[^A-Za-z0-9_-]+", "-", task["title"]).strip("-_")[:60] or "ai-console-task"
-        target = EXPORT_DIR / f"{safe_name}-{task_id[:8]}"
-        target.mkdir(parents=True, exist_ok=True)
-        (target / "execution_package.md").write_text(package_text, encoding="utf-8")
-        (target / "agent_handoff_prompt.md").write_text(handoff_text, encoding="utf-8")
-        (target / "decision.json").write_text(json.dumps(decision["data"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        (target / "advisor_responses.json").write_text(json.dumps(store.get_responses(task_id), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        approval = {"schema": "sourcea-ai-console-human-approval-v1", "task_id": task_id,
-                    "decision_id": decision["id"], "content_sha256": digest, "approved_at": utc_now(),
-                    "approval_scope": "export_only", "execution_performed": False}
+        target = EXPORT_DIR / f"{safe_name}-{task_id[:8]}-{uuid.uuid4().hex[:8]}"
+        target.mkdir(parents=True, exist_ok=False)
+        contents = {
+            "execution_package.md": package_text,
+            "agent_handoff_prompt.md": handoff_text,
+            "decision.json": json.dumps(decision_data, ensure_ascii=False, indent=2) + "\n",
+            "advisor_responses.json": json.dumps(responses, ensure_ascii=False, indent=2) + "\n",
+        }
+        manifest = build_export_manifest(task_id, decision["id"], export_scope, contents)
+        for name, value in contents.items():
+            _write_private(target / name, value)
+        _write_private(target / "manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        verification = verify_export_bundle(target)
+        if not verification["verified"]:
+            raise RuntimeError("Export bundle integrity check failed: " + "; ".join(verification["errors"]))
+        approval = {
+            "schema": "sourcea-ai-console-human-approval-v1",
+            "task_id": task_id, "decision_id": decision["id"],
+            "content_sha256": manifest["bundle_sha256"], "approved_at": utc_now(),
+            "approval_scope": "export_only", "export_scope": export_scope,
+            "files": manifest["files"], "manifest_path": str(target / "manifest.json"),
+            "execution_performed": False,
+        }
         approval_path = APPROVAL_DIR / f"{task_id}-{uuid.uuid4().hex[:8]}.json"
-        approval_path.write_text(json.dumps(approval, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        store.add_approval(task_id, decision["id"], digest, str(target))
-        return {"ok": True, "export_path": str(target), "approval_path": str(approval_path),
-                "content_sha256": digest, "execution_performed": False, "handoff_prompt": handoff_text,
-                "package": package_text, **store.task_bundle(task_id)}
+        _write_private(approval_path, json.dumps(approval, ensure_ascii=False, indent=2) + "\n")
+        store.add_approval(task_id, decision["id"], manifest["bundle_sha256"], str(target))
+        store.record_event("export.bundle_verified", task_id, {
+            "decision_id": decision["id"], "bundle_sha256": manifest["bundle_sha256"],
+            "export_scope": export_scope, "file_count": len(contents),
+        })
+        return {
+            "ok": True, "export_path": str(target), "approval_path": str(approval_path),
+            "manifest_path": str(target / "manifest.json"),
+            "content_sha256": manifest["bundle_sha256"], "export_scope": export_scope,
+            "bundle_verification": verification, "execution_performed": False,
+            "handoff_prompt": handoff_text, "package": package_text, **store.task_bundle(task_id),
+        }
     if action == "stop":
         _cancel.set()
         return {"ok": True, "stop_requested": True}
