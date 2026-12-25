@@ -19,3 +19,4 @@ AI Console is a first-class local machine inside Chat Unify, beside Prompt Forge
 - Tasks, responses, decisions, approval records and exports remain under `~/.sina/ai-console/`.
 - Approval authorizes export only. This machine does not execute code, dispatch agents, push commits or deploy.
 - PyAutoGUI fail-safe stays enabled. Stop requests cancellation at the next safe checkpoint.
+- Optional desktop dependencies: `python3 -m pip install --user -r scripts/ai-console-requirements-v1.txt`. On macOS, grant Accessibility permission to the Python runtime used by Chat Unify. Manual paste works without the optional automation packages.

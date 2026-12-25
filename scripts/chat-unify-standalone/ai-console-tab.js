@@ -161,7 +161,11 @@
     renderRecent();
     var desktop = state.desktop.automation_ready
       ? "Local desktop controls ready"
-      : "Local browser automation unavailable here — manual response entry still works in the desktop app";
+      : (!state.desktop.local_app
+        ? "Local-only controls — open Chat Unify Desktop to use advisor automation"
+        : (!state.desktop.dependencies_ready
+          ? "Install PyAutoGUI + pyperclip locally and grant macOS Accessibility permission; manual paste is available now"
+          : "Visible automation is unavailable on this operating system; manual paste is available"));
     setStatus(desktop + " · Provider APIs: off · Page scraping: off", state.desktop.automation_ready ? "success" : "warning");
     var runtime = data.runtime || {};
     setRuntime(runtime.busy ? ((runtime.label || "Desktop action") + " · " + (runtime.stage || "running")) : (runtime.stage === "error" ? (runtime.last_error || "Action failed") : "Idle"), runtime.busy ? "busy" : (runtime.stage === "error" ? "error" : "ok"));
