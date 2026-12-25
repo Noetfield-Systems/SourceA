@@ -466,15 +466,30 @@ class ChatUnifyHandler(BaseHTTPRequestHandler):
             if not self._ai_console_local_request():
                 self._json(403, {"ok": False, "error": "AI_CONSOLE_LOCAL_ONLY", "message": "AI Console is available only inside the local SourceA desktop app."})
                 return
-            length = int(self.headers.get("Content-Length", 0))
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+            except (TypeError, ValueError):
+                self._json(400, {"ok": False, "error": "invalid_content_length"})
+                return
+            if length < 0:
+                self._json(400, {"ok": False, "error": "invalid_content_length"})
+                return
+            if length > 1_500_000:
+                self._json(413, {"ok": False, "error": "request_too_large",
+                                 "message": "AI Console requests are limited to 1.5 MB."})
+                return
             raw = self.rfile.read(length) if length else b"{}"
             try:
                 body = json.loads(raw.decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("Request body must be a JSON object.")
                 from ai_console_machine_v1 import handle_post  # noqa: WPS433
                 result = handle_post(body, allow_desktop=True)
                 self._json(200 if result.get("ok") else 400, result)
             except PermissionError as exc:
                 self._json(403, {"ok": False, "error": "permission_denied", "message": str(exc)[:500]})
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                self._json(400, {"ok": False, "error": "invalid_request", "message": str(exc)[:500]})
             except Exception as exc:
                 self._json(400, {"ok": False, "error": type(exc).__name__, "message": str(exc)[:500]})
             return

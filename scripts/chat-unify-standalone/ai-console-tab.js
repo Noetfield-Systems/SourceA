@@ -4,7 +4,7 @@
   var API = window.__CHAT_UNIFY_API_BASE__ || window.location.origin;
   var root = document.getElementById("panel-ai-console");
   if (!root) return;
-  var state = { loaded: false, loading: false, advisors: [], recent: [], taskId: "", task: null, decision: null, synthesisPrompt: "", desktop: {}, lastExport: null };
+  var state = { loaded: false, loading: false, advisors: [], recent: [], taskId: "", task: null, decision: null, decisionId: "", synthesisPrompt: "", desktop: {}, lastExport: null };
   var $ = function (id) { return document.getElementById(id); };
   var statusLine = $("ai-console-status");
   var runtimeLine = $("ai-console-runtime");
@@ -120,10 +120,13 @@
     var box = $("aic-decision-content");
     if (!panel || !box) return;
     if (!decision) {
+      state.decision = null;
+      state.decisionId = "";
       panel.hidden = true;
       box.innerHTML = "";
       return;
     }
+    state.decisionId = decision.id || "";
     var data = decision.data || decision;
     state.decision = data;
     var disagreements = (data.disagreements || []).map(function (item) {
@@ -142,6 +145,17 @@
     panel.hidden = false;
   }
   function renderTask(bundle) {
+    var nextTaskId = bundle && bundle.task ? bundle.task.id : "";
+    var nextDecisionId = bundle && bundle.decision ? bundle.decision.id : "";
+    var taskChanged = nextTaskId && state.taskId && nextTaskId !== state.taskId;
+    var decisionChanged = nextDecisionId && state.decisionId && nextDecisionId !== state.decisionId;
+    if (taskChanged || decisionChanged || (bundle && bundle.decision_stale)) {
+      state.synthesisPrompt = "";
+      state.lastExport = null;
+      $("aic-synthesis-prompt").value = "";
+      $("aic-export-result").hidden = true;
+      $("aic-human-approval").checked = false;
+    }
     state.task = bundle;
     if (bundle && bundle.task) {
       state.taskId = bundle.task.id;
@@ -159,17 +173,24 @@
     state.desktop = data.desktop || {};
     renderAdvisors();
     renderRecent();
+    var osName = state.desktop.operating_system || "";
     var desktop = state.desktop.automation_ready
       ? "Local desktop controls ready"
       : (!state.desktop.local_app
         ? "Local-only controls — open Chat Unify Desktop to use advisor automation"
         : (!state.desktop.dependencies_ready
-          ? "Install PyAutoGUI + pyperclip locally and grant macOS Accessibility permission; manual paste is available now"
+          ? ("Install PyAutoGUI + pyperclip locally" + (osName === "Darwin" ? " and grant macOS Accessibility permission" : "") + "; manual paste is available now")
           : "Visible automation is unavailable on this operating system; manual paste is available"));
     setStatus(desktop + " · Provider APIs: off · Page scraping: off", state.desktop.automation_ready ? "success" : "warning");
     var runtime = data.runtime || {};
     setRuntime(runtime.busy ? ((runtime.label || "Desktop action") + " · " + (runtime.stage || "running")) : (runtime.stage === "error" ? (runtime.last_error || "Action failed") : "Idle"), runtime.busy ? "busy" : (runtime.stage === "error" ? "error" : "ok"));
-    if (logLine) logLine.textContent = (runtime.logs || []).slice(-8).map(function (row) { return "[" + (row.at || "").slice(11, 19) + "] " + row.message; }).join("\n") || "Ready.";
+    var audit = data.audit || {};
+    if (logLine) {
+      var auditLine = audit.verified
+        ? ("Audit chain verified · " + (audit.event_count || 0) + " events")
+        : ("AUDIT INTEGRITY WARNING · " + (audit.errors || []).join(" · "));
+      logLine.textContent = auditLine + "\\n" + ((runtime.logs || []).slice(-7).map(function (row) { return "[" + (row.at || "").slice(11, 19) + "] " + row.message; }).join("\\n") || "Ready.");
+    }
     updateCounters();
     state.loaded = true;
   }
@@ -179,6 +200,7 @@
     return api("/api/ai-console/v1?action=status").then(function (data) {
       renderStatus(data);
       if (state.taskId) return loadTask(state.taskId);
+      if (state.recent.length) return loadTask(state.recent[0].id);
     }).catch(function (error) {
       setStatus("AI Console is a local SourceA desktop machine. " + error.message, "warning");
     }).finally(function () { state.loading = false; });
@@ -214,7 +236,12 @@
       renderRecent();
       var runtime = data.runtime || {};
       setRuntime(runtime.busy ? ((runtime.label || "Desktop action") + " · " + (runtime.stage || "running")) : (runtime.stage === "error" ? (runtime.last_error || "Action failed") : "Idle"), runtime.busy ? "busy" : (runtime.stage === "error" ? "error" : "ok"));
-      if (logLine) logLine.textContent = (runtime.logs || []).slice(-8).map(function (row) { return "[" + (row.at || "").slice(11, 19) + "] " + row.message; }).join("\n") || "Ready.";
+        var audit = data.audit || {};
+      var auditLine = audit.verified
+        ? ("Audit chain verified · " + (audit.event_count || 0) + " events")
+        : ("AUDIT INTEGRITY WARNING · " + (audit.errors || []).join(" · "));
+      if (logLine) logLine.textContent = auditLine + "\\n" + ((runtime.logs || []).slice(-7).map(function (row) { return "[" + (row.at || "").slice(11, 19) + "] " + row.message; }).join("\\n") || "Ready.");
+      return data;
     });
   }
   function refreshTask() {
@@ -244,8 +271,8 @@
   }
   function pollRuntime() {
     window.setTimeout(function () {
-      refreshRecent().then(function () {
-        if (state.desktop && state.desktop.automation_ready && runtimeLine && runtimeLine.className.indexOf("is-busy") >= 0) pollRuntime();
+      refreshRecent().then(function (data) {
+        if (data && data.runtime && data.runtime.busy) pollRuntime();
         else if (state.taskId) refreshTask();
       }).catch(function () {});
     }, 1400);
@@ -315,7 +342,7 @@
     if (!$("aic-human-approval").checked) return setStatus("Review the decision, then confirm human approval to export.", "warning");
     post("approve_export", { task_id: state.taskId, human_approved: true }).then(function (data) {
       state.lastExport = data;
-      $("aic-export-path").textContent = "Saved locally: " + data.export_path + " · " + (data.content_sha256 || "").slice(0, 16);
+      $("aic-export-path").textContent = "Saved locally: " + data.export_path + " · scope: " + (data.export_scope || "unknown") + " · verified: " + !!(data.bundle_verification && data.bundle_verification.verified) + " · hash: " + (data.content_sha256 || "").slice(0, 16);
       $("aic-handoff").value = data.handoff_prompt || "";
       $("aic-export-result").hidden = false;
       renderTask(data);
@@ -345,6 +372,7 @@
     state.taskId = "";
     state.task = null;
     state.decision = null;
+    state.decisionId = "";
     state.synthesisPrompt = "";
     state.lastExport = null;
     $("aic-task-title").value = "";
@@ -378,7 +406,10 @@
       if (button.id === "aic-targeted-reviews") return sendTargetedReviews();
       if (button.id === "aic-export-package") return exportPackage();
       if (button.id === "aic-copy-handoff") return copyText($("aic-handoff").value, "Coding-agent handoff");
-      if (button.id === "aic-stop") return post("stop").then(function () { setStatus("Stop requested. Current desktop action will stop at its next safe checkpoint.", "warning"); });
+      if (button.id === "aic-stop") return post("stop").then(function () {
+        setStatus("Stop requested. Current desktop action will stop at its next safe checkpoint.", "warning");
+        pollRuntime();
+      }).catch(function (error) { setStatus(error.message, "error"); });
       if (button.hasAttribute("data-aic-calibrate")) return calibrate(button);
       if (button.hasAttribute("data-aic-load-task")) return loadTaskFromButton(button);
       if (button.hasAttribute("data-aic-view-response")) return viewResponse(button);

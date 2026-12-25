@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import sys
+
+import pytest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -80,3 +82,64 @@ def test_follow_up_responses_share_a_round_until_next_synthesis(tmp_path):
     assert machine._next_round(store, task_id) == 2
     store.add_decision(task_id, decision, "{}")
     assert machine._next_round(store, task_id) == 3
+
+
+def test_audit_chain_records_task_and_response(tmp_path):
+    store = machine.Store(tmp_path / "audit.sqlite3")
+    task_id = store.create_task("Audited task", "Keep a verifiable history.")
+    store.add_response(task_id, "claude", "Claude", "Independent review.")
+    audit = store.audit_status()
+    assert audit["verified"] is True
+    assert audit["event_count"] == 2
+    assert len(audit["head_sha256"]) == 64
+
+
+def test_audit_events_are_append_only(tmp_path):
+    import sqlite3
+
+    store = machine.Store(tmp_path / "append-only.sqlite3")
+    task_id = store.create_task("Immutable", "Preserve the event chain.")
+    with pytest.raises(sqlite3.IntegrityError):
+        with store._connect() as conn:
+            conn.execute("UPDATE audit_events SET event_type='tampered' WHERE task_id=?", (task_id,))
+
+
+def test_export_manifest_detects_tampering(tmp_path):
+    contents = {
+        "execution_package.md": "# package\\n",
+        "agent_handoff_prompt.md": "REVIEW ONLY\\n",
+        "decision.json": "{}\\n",
+        "advisor_responses.json": "[]\\n",
+    }
+    manifest = machine.build_export_manifest("task-1", "decision-1", "review_only", contents)
+    for name, value in contents.items():
+        machine._write_private(tmp_path / name, value)
+    machine._write_private(tmp_path / "manifest.json", json.dumps(manifest))
+    assert machine.verify_export_bundle(tmp_path)["verified"] is True
+    (tmp_path / "decision.json").write_text('{"changed":true}')
+    result = machine.verify_export_bundle(tmp_path)
+    assert result["verified"] is False
+    assert any("decision.json" in error for error in result["errors"])
+
+
+def test_review_only_handoff_never_authorizes_implementation():
+    prompt = machine.build_agent_handoff_prompt("Unresolved decision", "# review only", implementation_candidate=False)
+    assert "REVIEW ONLY — DO NOT IMPLEMENT." in prompt
+    assert "Do not edit files" in prompt
+    candidate = machine.build_agent_handoff_prompt("Ready decision", "# candidate", implementation_candidate=True)
+    assert "not authorization to execute" in candidate
+
+
+def test_task_prompt_is_locked_after_first_response(tmp_path):
+    store = machine.Store(tmp_path / "locked.sqlite3")
+    task_id = store.create_task("Locked", "Original objective.")
+    store.add_response(task_id, "claude", "Claude", "Response.")
+    with pytest.raises(ValueError, match="locked"):
+        store.update_task(task_id, "Locked", "Changed objective.")
+
+
+def test_private_writer_uses_owner_only_permissions_on_posix(tmp_path):
+    target = tmp_path / "private.json"
+    machine._write_private(target, '{"private":true}')
+    if machine.os.name == "posix":
+        assert (target.stat().st_mode & 0o777) == 0o600
