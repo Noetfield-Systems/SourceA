@@ -862,8 +862,8 @@
               <div class="aic-decision" id="aic-decision" hidden><h3>Structured decision</h3><div id="aic-decision-content"></div></div>
             </section>
             <section class="aic-card">
-              <div class="aic-section-head"><div><p class="aic-kicker">05 · Human approval</p><h3>Export a bounded execution package</h3><p>Approval authorizes export only. This machine does not execute code, dispatch a coding agent, or deploy.</p></div></div>
-              <label class="aic-approval"><input type="checkbox" id="aic-human-approval"><span>I have reviewed the decision, unresolved disagreements, evidence gaps, risks and acceptance criteria. I approve exporting this exact package.</span></label>
+              <div class="aic-section-head"><div><p class="aic-kicker">05 · Human approval</p><h3>Export a bounded execution package</h3><p>Approval authorizes a locally verified export only. REVIEW ONLY decisions produce a non-implementation handoff. This machine never executes code, dispatches an agent, pushes or deploys.</p></div></div>
+              <label class="aic-approval"><input type="checkbox" id="aic-human-approval"><span>I have reviewed the decision, evidence gaps, unresolved conditions and risks. I approve saving this exact export only; REVIEW ONLY bundles must not be implemented and no execution, agent dispatch or deployment is authorized.</span></label>
               <div class="aic-actions"><button type="button" class="aic-btn aic-btn-primary" id="aic-export-package">Approve &amp; export package</button></div>
               <div class="aic-export-result" id="aic-export-result" hidden><p id="aic-export-path"></p><label class="aic-field">Coding-agent handoff<textarea id="aic-handoff" rows="8" readonly></textarea></label><button type="button" class="aic-btn" id="aic-copy-handoff">Copy handoff prompt</button></div>
             </section>

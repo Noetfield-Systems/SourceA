@@ -72,3 +72,5 @@
 .aic-modal-card pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#e9e4f5;font-size:.78rem;line-height:1.55}
 @media(max-width:850px){.aic-grid{grid-template-columns:1fr}.aic-decision-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:540px){.aic-card{padding:13px}.aic-decision-grid{grid-template-columns:1fr}.aic-cal-state{width:100%;margin-left:0}.aic-section-head{display:block}}
+
+.aic-shell #ai-console-log{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:10px;border:1px solid var(--cu-border);border-radius:9px;background:rgba(8,6,14,.55)}
