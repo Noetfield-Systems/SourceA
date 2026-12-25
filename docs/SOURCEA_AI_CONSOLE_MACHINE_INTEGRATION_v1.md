@@ -32,4 +32,4 @@ AI Console is a first-class local machine inside Chat Unify, beside Prompt Forge
 - Optional desktop dependencies: `python3 -m pip install --user -r scripts/ai-console-requirements-v1.txt`. On macOS, grant Accessibility permission to the Python runtime used by Chat Unify. Manual paste works without the optional automation packages.
 
 ## Validation
-Run `pytest -q tests/test_ai_console_machine_v1.py` and the repository CI workflows. Browser automation requires a real local macOS or Windows desktop and cannot be validated by public-web Playwright tests.
+Run `pytest -q tests/test_ai_console_machine_v1.py` locally; the dedicated `AI Console Machine` GitHub Actions workflow runs the Python regression suite and byte-compilation on relevant pull requests and main-branch changes. Browser automation requires a real local macOS or Windows desktop and cannot be validated by public-web Playwright tests.

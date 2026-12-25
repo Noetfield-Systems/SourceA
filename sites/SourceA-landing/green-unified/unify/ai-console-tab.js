@@ -189,7 +189,7 @@
       var auditLine = audit.verified
         ? ("Audit chain verified · " + (audit.event_count || 0) + " events")
         : ("AUDIT INTEGRITY WARNING · " + (audit.errors || []).join(" · "));
-      logLine.textContent = auditLine + "\\n" + ((runtime.logs || []).slice(-7).map(function (row) { return "[" + (row.at || "").slice(11, 19) + "] " + row.message; }).join("\\n") || "Ready.");
+      logLine.textContent = auditLine + "\n" + ((runtime.logs || []).slice(-7).map(function (row) { return "[" + (row.at || "").slice(11, 19) + "] " + row.message; }).join("\n") || "Ready.");
     }
     updateCounters();
     state.loaded = true;
@@ -240,7 +240,7 @@
       var auditLine = audit.verified
         ? ("Audit chain verified · " + (audit.event_count || 0) + " events")
         : ("AUDIT INTEGRITY WARNING · " + (audit.errors || []).join(" · "));
-      if (logLine) logLine.textContent = auditLine + "\\n" + ((runtime.logs || []).slice(-7).map(function (row) { return "[" + (row.at || "").slice(11, 19) + "] " + row.message; }).join("\\n") || "Ready.");
+      if (logLine) logLine.textContent = auditLine + "\n" + ((runtime.logs || []).slice(-7).map(function (row) { return "[" + (row.at || "").slice(11, 19) + "] " + row.message; }).join("\n") || "Ready.");
       return data;
     });
   }
