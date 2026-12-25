@@ -32,22 +32,109 @@
     }
   ],
   "machines": [
-    {"id": "chat", "name": "Chat", "tab": "home", "desc": "Paste · save · unify sessions"},
-    {"id": "start", "name": "Start", "tab": "start", "desc": "First-run guide · pick your path"},
-    {"id": "prompt_forge", "name": "Prompt Forge", "steps": 4, "tab": "forge", "desc": "Turn intent into a bounded mission"},
-    {"id": "connect", "name": "Connect", "steps": 6, "tab": "connect", "desc": "Link Cursor · cloud · automation"},
-    {"id": "founder_loop", "name": "Verify & Act", "steps": 7, "tab": "founder", "desc": "Check one reply · PASS or BLOCK"},
-    {"id": "ord_loop", "name": "Audit Trail", "steps": 7, "tab": "ord", "desc": "Trace claims to disk receipts"},
-    {"id": "form", "name": "Decisions", "tab": "form", "desc": "Approve scope before agents proceed"},
-    {"id": "api_station", "name": "Tasks", "tab": "api", "desc": "Queue work · dispatch with receipts"},
-    {"id": "hub_pro", "name": "Operations", "tab": "hubpro", "desc": "Skills · checklists · experience log"},
-    {"id": "proof_pack", "name": "Proof Pack", "steps": 5, "tab": "proofpack", "desc": "Seal verified runs · deliver proof"},
-    {"id": "vocabulary_intelligence", "name": "Vocabulary Intel", "steps": 6, "tab": "vocab", "desc": "Repo · URL · paste · file — scan founder-facing words"},
-    {"id": "plan_registry", "name": "Plan Registry", "steps": 3, "tab": "api", "desc": "Read count · next rows · exact plan lookup from Supabase"},
-    {"id": "intent_approval", "name": "Intent Approval", "steps": 9, "tab": "founder", "desc": "Founder words → intent → critic → machine proof → approved output"}
+    {
+      "id": "chat",
+      "name": "Chat",
+      "tab": "home",
+      "desc": "Paste · save · unify sessions"
+    },
+    {
+      "id": "start",
+      "name": "Start",
+      "tab": "start",
+      "desc": "First-run guide · pick your path"
+    },
+    {
+      "id": "prompt_forge",
+      "name": "Prompt Forge",
+      "steps": 4,
+      "tab": "forge",
+      "desc": "Turn intent into a bounded mission"
+    },
+    {
+      "id": "connect",
+      "name": "Connect",
+      "steps": 6,
+      "tab": "connect",
+      "desc": "Link Cursor · cloud · automation"
+    },
+    {
+      "id": "founder_loop",
+      "name": "Verify & Act",
+      "steps": 7,
+      "tab": "founder",
+      "desc": "Check one reply · PASS or BLOCK"
+    },
+    {
+      "id": "ord_loop",
+      "name": "Audit Trail",
+      "steps": 7,
+      "tab": "ord",
+      "desc": "Trace claims to disk receipts"
+    },
+    {
+      "id": "form",
+      "name": "Decisions",
+      "tab": "form",
+      "desc": "Approve scope before agents proceed"
+    },
+    {
+      "id": "api_station",
+      "name": "Tasks",
+      "tab": "api",
+      "desc": "Queue work · dispatch with receipts"
+    },
+    {
+      "id": "hub_pro",
+      "name": "Operations",
+      "tab": "hubpro",
+      "desc": "Skills · checklists · experience log"
+    },
+    {
+      "id": "proof_pack",
+      "name": "Proof Pack",
+      "steps": 5,
+      "tab": "proofpack",
+      "desc": "Seal verified runs · deliver proof"
+    },
+    {
+      "id": "vocabulary_intelligence",
+      "name": "Vocabulary Intel",
+      "steps": 6,
+      "tab": "vocab",
+      "desc": "Repo · URL · paste · file — scan founder-facing words"
+    },
+    {
+      "id": "plan_registry",
+      "name": "Plan Registry",
+      "steps": 3,
+      "tab": "api",
+      "desc": "Read count · next rows · exact plan lookup from Supabase"
+    },
+    {
+      "id": "intent_approval",
+      "name": "Intent Approval",
+      "steps": 9,
+      "tab": "founder",
+      "desc": "Founder words → intent → critic → machine proof → approved output"
+    },
+    {
+      "id": "ai_console",
+      "name": "AI Console",
+      "tab": "ai-console",
+      "desc": "Independent advisor rounds · structured synthesis · human-approved handoff"
+    }
   ],
   "help_links": [
-    {"name": "sourcea.app", "url": "https://sourcea.app/", "tag": "Product home"},
-    {"name": "Support", "url": "mailto:forge@sourcea.app", "tag": "forge@sourcea.app"}
+    {
+      "name": "sourcea.app",
+      "url": "https://sourcea.app/",
+      "tag": "Product home"
+    },
+    {
+      "name": "Support",
+      "url": "mailto:forge@sourcea.app",
+      "tag": "forge@sourcea.app"
+    }
   ]
 }

@@ -1,10 +1,10 @@
 {
   "schema": "machine-execution-plane-registry-v1",
-  "version": "1.1.0",
-  "saved_at": "2026-07-08T03:36:49Z",
+  "version": "1.2.0",
+  "saved_at": "2026-12-25T01:44:20.887Z",
   "ssot": "data/founder-execution-model-v1.json",
-  "one_law": "Factories ONLINE on cloud + public API only \u2014 Mac = control panel never factory body \u00b7 anti-staleness \u00b7 zero drift \u00b7 zero fragmentation",
-  "factory_priority_law": "Main cloud factories must be ONLINE (public HTTPS / cloud API / cloud receipt) \u2014 Mac never counts as factory \u00b7 email DEFERRED until main stack + product sites online",
+  "one_law": "Factories ONLINE on cloud + public API only — Mac = control panel never factory body · anti-staleness · zero drift · zero fragmentation",
+  "factory_priority_law": "Main cloud factories must be ONLINE (public HTTPS / cloud API / cloud receipt) — Mac never counts as factory · email DEFERRED until main stack + product sites online",
   "mac_role": "control_plane_only",
   "mac_role_aliases": [
     "control_panel_only",
@@ -50,7 +50,7 @@
         "cooldown_pulse"
       ],
       "execution_plane": "mac_control_panel",
-      "note": "NOT a factory \u2014 health shield only"
+      "note": "NOT a factory — health shield only"
     },
     {
       "id": "session_gate",
@@ -63,6 +63,20 @@
       "role": "human_fork_intake",
       "url": "http://127.0.0.1:13020/form/",
       "execution_plane": "mac_control_panel"
+    },
+    {
+      "id": "ai_console",
+      "role": "advisor_orchestration",
+      "url": "http://127.0.0.1:13023/#ai-console",
+      "runs": [
+        "advisor_round",
+        "collect",
+        "synthesize",
+        "targeted_review",
+        "approve_export"
+      ],
+      "execution_plane": "mac_control_panel",
+      "note": "Local-only visible-browser workflow; no provider API, DOM scraping, or code execution."
     }
   ],
   "cloud_factories": [
@@ -123,7 +137,7 @@
     {
       "id": "openrouter_cloud",
       "execution_plane": "cloud",
-      "note": "LLM on cloud \u2014 not Mac body",
+      "note": "LLM on cloud — not Mac body",
       "tier": "main",
       "priority": 10
     },
@@ -145,6 +159,6 @@
     "cloud_worker_body"
   ],
   "factory_online_law": "data/cloud-factories-online-only-v1.json",
-  "factory_online_one_law": "Factories ONLINE on cloud + public API only \u2014 Mac = control panel never factory body",
+  "factory_online_one_law": "Factories ONLINE on cloud + public API only — Mac = control panel never factory body",
   "founder_rules_count": 10
 }

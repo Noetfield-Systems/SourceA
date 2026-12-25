@@ -1,0 +1,43 @@
+name: AI Console Machine
+
+on:
+  pull_request:
+    paths:
+      - "scripts/ai_console_machine_v1.py"
+      - "scripts/chat-unify-server.py"
+      - "tests/test_ai_console_machine_v1.py"
+      - "scripts/chat-unify-standalone/ai-console-tab.js"
+      - "sites/SourceA-landing/green-unified/unify/ai-console-tab.js"
+      - ".github/workflows/ai-console-machine-v1.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/ai_console_machine_v1.py"
+      - "scripts/chat-unify-server.py"
+      - "tests/test_ai_console_machine_v1.py"
+      - "scripts/chat-unify-standalone/ai-console-tab.js"
+      - "sites/SourceA-landing/green-unified/unify/ai-console-tab.js"
+      - ".github/workflows/ai-console-machine-v1.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: AI Console regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out SourceA
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test runner
+        run: python -m pip install --disable-pip-version-check pytest
+      - name: Compile machine and local API
+        run: python -m py_compile scripts/ai_console_machine_v1.py scripts/chat-unify-server.py tests/test_ai_console_machine_v1.py
+      - name: Run AI Console machine tests
+        run: python -m pytest -q tests/test_ai_console_machine_v1.py

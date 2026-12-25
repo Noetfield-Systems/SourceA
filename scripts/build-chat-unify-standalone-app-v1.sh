@@ -41,7 +41,7 @@ CU_FORM_SCRIPTS=(
   hub_form_submit_v1.py live_founder_decision_form_v1.py form_official_canvas_route_v1.py
   form_founder_supremacy_guard_v1.py governance_paths_v1.py api_station_v1.py
   founder_glance_cockpit_v1.py canvas_form_apply_picks_v1.py canvas_form_submit_v1.py hub_pro_skills_v1.py
-  chat_unify_ide_v1.py chat_unify_terminal_motor_v1.py chat_unify_engine_v1.py chat_unify_smart_router_v1.py forge_terminal_v1.py
+  chat_unify_ide_v1.py chat_unify_terminal_motor_v1.py chat_unify_engine_v1.py chat_unify_smart_router_v1.py ai_console_machine_v1.py forge_terminal_v1.py
   workspace_kernel_v2.py model_dispatch.py worker_inject_lib.py
 )
 for f in "${CU_FORM_SCRIPTS[@]}"; do

@@ -18,7 +18,11 @@
       "label": "Cursor IDE (local)",
       "category": "ide",
       "description": "Send forged missions and close orders into your local Cursor Worker chat — inbox-first, receipt on disk.",
-      "actions": ["send_mission", "send_close_order", "copy_hook"],
+      "actions": [
+        "send_mission",
+        "send_close_order",
+        "copy_hook"
+      ],
       "docs": "Paste from Prompt Forge → Connect → Send to Cursor"
     },
     {
@@ -26,8 +30,14 @@
       "label": "Cursor Cloud / API",
       "category": "ide",
       "description": "Cloud agents and API pool — dispatch through governed gates, not raw bypass.",
-      "actions": ["status", "dispatch_via_hub"],
-      "env": ["CURSOR_API_KEY", "OPENROUTER_API_KEY"]
+      "actions": [
+        "status",
+        "dispatch_via_hub"
+      ],
+      "env": [
+        "CURSOR_API_KEY",
+        "OPENROUTER_API_KEY"
+      ]
     },
     {
       "id": "n8n",
@@ -36,7 +46,10 @@
       "description": "Webhook triggers · transcript ingest · scheduled proof exports.",
       "port": 13026,
       "url": "http://127.0.0.1:13026/",
-      "actions": ["wire", "trigger_webhook"]
+      "actions": [
+        "wire",
+        "trigger_webhook"
+      ]
     },
     {
       "id": "cloud_workers",
@@ -53,7 +66,11 @@
       "category": "automation",
       "description": "Any client (Zapier · Make · custom CI) POSTs events — Chat Unify routes to the right machine.",
       "hook_url": "http://127.0.0.1:13023/api/integrations/v1/hook",
-      "actions": ["forge_and_queue", "verify_paste", "proof_pack"]
+      "actions": [
+        "forge_and_queue",
+        "verify_paste",
+        "proof_pack"
+      ]
     },
     {
       "id": "mcp_ready",
@@ -65,13 +82,52 @@
     }
   ],
   "machines": [
-    {"id": "prompt_forge", "tab": "forge", "pipeline": 3},
-    {"id": "founder_loop", "tab": "founder", "pipeline": "verify"},
-    {"id": "ord_loop", "tab": "ord", "pipeline": "audit"},
-    {"id": "proof_pack", "tab": "proofpack", "pipeline": "seal"},
-    {"id": "official_form", "tab": "form", "pipeline": "decide"},
-    {"id": "api_station", "tab": "api", "pipeline": "dispatch"},
-    {"id": "hub_pro", "tab": "hubpro", "pipeline": "ops"},
-    {"id": "vocabulary_intelligence", "tab": "vocab", "pipeline": 6}
+    {
+      "id": "prompt_forge",
+      "tab": "forge",
+      "pipeline": 3
+    },
+    {
+      "id": "founder_loop",
+      "tab": "founder",
+      "pipeline": "verify"
+    },
+    {
+      "id": "ord_loop",
+      "tab": "ord",
+      "pipeline": "audit"
+    },
+    {
+      "id": "proof_pack",
+      "tab": "proofpack",
+      "pipeline": "seal"
+    },
+    {
+      "id": "official_form",
+      "tab": "form",
+      "pipeline": "decide"
+    },
+    {
+      "id": "api_station",
+      "tab": "api",
+      "pipeline": "dispatch"
+    },
+    {
+      "id": "hub_pro",
+      "tab": "hubpro",
+      "pipeline": "ops"
+    },
+    {
+      "id": "vocabulary_intelligence",
+      "tab": "vocab",
+      "pipeline": 6
+    },
+    {
+      "id": "ai_console",
+      "tab": "ai-console",
+      "pipeline": "advisor_review",
+      "execution_plane": "local_desktop",
+      "api": "/api/ai-console/v1"
+    }
   ]
 }

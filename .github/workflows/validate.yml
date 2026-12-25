@@ -111,6 +111,11 @@ jobs:
           python3 -m pip install --disable-pip-version-check pytest
           python3 -m pytest -q tests/sandbox_executor_adapter_v1
 
+      - name: AI Console machine regression tests
+        run: |
+          python3 -m py_compile scripts/ai_console_machine_v1.py scripts/chat-unify-server.py tests/test_ai_console_machine_v1.py
+          python3 -m pytest -q tests/test_ai_console_machine_v1.py
+
       - name: GitHub workflow lint (yamllint + actionlint)
         run: bash scripts/validate-github-workflows-v1.sh
 
