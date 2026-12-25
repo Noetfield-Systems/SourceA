@@ -1,6 +1,6 @@
 {
   "schema": "trigger-registry-v1",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "system": "sourcea",
   "slo": {
     "freshness_target_minutes": 15,
@@ -679,6 +679,23 @@
           "pull_request",
           "push",
           "workflow_dispatch"
+        ]
+      }
+    },
+    {
+      "trigger_id": "SA-T-ai-console-machine",
+      "system": "sourcea",
+      "kind": "event",
+      "schedule": null,
+      "target": "AI Console machine regression tests and local API compile on relevant pull requests and main changes",
+      "valid_in_verified_window": true,
+      "owner_workflow": "ai-console-machine-v1",
+      "live_probe": {
+        "type": "gha_workflow",
+        "path": ".github/workflows/ai-console-machine-v1.yml",
+        "expects": [
+          "pull_request",
+          "push"
         ]
       }
     }
