@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>SourceA — The Modular AI Platform</title>
-  <meta name="description" content="SourceA is a modular AI platform for building, connecting, evaluating and operating intelligent products, agents, workflows and ventures." />
+  <title>SourceA — Next-Generation AI Apps, Ventures &amp; Execution</title>
+  <meta name="description" content="SourceA is an AI-native app and venture studio building intelligent consumer experiences, social products and verifiable execution systems. Explore live apps and build with us." />
   <meta name="theme-color" content="#044441" />
-  <meta property="og:title" content="SourceA — One Connected AI Platform" />
-  <meta property="og:description" content="Build applications, connect systems, operate AI workflows and launch products on one extensible platform." />
+  <meta property="og:title" content="SourceA — The Source of What’s Next" />
+  <meta property="og:description" content="Intelligent apps, ventures and growth systems. Build remarkable products. Engineer their growth. Prove what works." />
   <meta property="og:image" content="https://sourcea.app/assets/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -22,6 +22,32 @@
   <link rel="stylesheet" href="/sourcea/sourcea-cookie-consent-v1.css" />
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://sourcea-brain-chat-v1.sina-kazemnezhad-ca.workers.dev" crossorigin />
+
+  <style id="sa-additive-motion">
+    /* Additive motion layer on the original design — nothing removed. */
+    @media (prefers-reduced-motion: no-preference) {
+      .sa-root-hero .ar-hero-ref-copy > * { animation: sa-rise .8s cubic-bezier(.22,1,.36,1) both; }
+      .sa-root-hero .ar-hero-ref-copy > *:nth-child(2) { animation-delay: .08s; }
+      .sa-root-hero .ar-hero-ref-copy > *:nth-child(3) { animation-delay: .16s; }
+      .sa-root-hero .ar-hero-ref-copy > *:nth-child(4) { animation-delay: .24s; }
+      .sa-root-hero .ar-hero-ref-copy > *:nth-child(5) { animation-delay: .32s; }
+      .sa-root-hero .ar-hero-ref-copy > *:nth-child(6) { animation-delay: .4s; }
+      .sa-hero-console-stable { animation: sa-float 7s ease-in-out infinite; }
+      .sa-live-dot, .sa-console-sync-dot, .sa-receipt-ticker-dot { animation: sa-pulse 2.2s ease-in-out infinite; }
+      .sa-trust-stat, .sa-studio-teaser-card { transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s ease; }
+      .sa-trust-stat:hover, .sa-studio-teaser-card:hover { transform: translateY(-4px); }
+      .ar-btn { transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s ease; }
+      .ar-btn:hover { transform: translateY(-2px); }
+      .sa-agent-card { transition: transform .35s cubic-bezier(.22,1,.36,1); }
+      .sa-agent-card:hover { transform: translateY(-4px); }
+    }
+    @keyframes sa-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    @keyframes sa-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    @keyframes sa-pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+    .sa-agent-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+    .sa-agent-card { display: block; padding: 1.25rem; border-radius: 14px; text-decoration: none; }
+    .sa-agent-card strong { display: block; margin-bottom: .35rem; }
+  </style>
 </head>
 <body class="ar-body sa-v2 sa-agentic sa-root-home sa-has-orchestrator" data-sa-page="founder-home">
 
@@ -37,11 +63,12 @@
       </a>
       <nav class="ar-nav" id="ar-nav" aria-label="Primary">
         <a href="/" data-sa-nav data-sa-nav-home>Home</a>
-        <a href="/sourcea/platform" data-sa-nav>Platform</a>
-        <a href="/sourcea/forge/terminal" data-sa-nav>Forge</a>
-        <a href="/unify/" data-sa-nav>Chat Unify</a>
+        <a href="/apps" data-sa-nav>App Studio</a>
         <a href="/eval" data-sa-nav>Eval</a>
-        <a href="/apps" data-sa-nav>App &amp; Venture Studio</a>
+        <a href="/sourcea/platform" data-sa-nav>Platform</a>
+        <a href="/sourcea/proof" data-sa-nav>Proof</a>
+        <a href="/sourcea/offer" data-sa-nav>Offer</a>
+        <a href="/sourcea/pricing" data-sa-nav>Pricing</a>
         <a href="/sourcea/kernel/" data-sa-nav>Kernel</a>
         <a class="ar-btn ar-btn-ghost ar-btn-sm ar-nav-signin-mobile" href="/auth/sign-in">Sign in</a>
         <a class="ar-btn ar-btn-primary ar-btn-sm ar-nav-cta-mobile sa-btn-glow" data-sa-proof-cta href="/sourcea/forge/terminal">Try Forge Terminal</a>
@@ -68,18 +95,18 @@
       <div class="sa-hero-grid sa-hero-grid-stable">
         <div class="ar-hero-ref-copy">
           <p class="sa-root-global-pill"><span class="sa-globe-dot" aria-hidden="true"></span> Building what comes next · globally</p>
-          <p class="sa-category-tag" data-sa-positioning="category">Modular AI platform · build · connect · operate</p>
+          <p class="sa-category-tag" data-sa-positioning="category">AI-native app &amp; venture studio · verified execution</p>
           <h1>
-            <span data-sa-positioning="h1-line1">One connected platform to</span>
-            <span class="ar-hero-accent" data-sa-positioning="h1-accent">build, run and grow what’s next.</span>
+            <span data-sa-positioning="h1-line1">The next generation of apps,</span>
+            <span class="ar-hero-accent" data-sa-positioning="h1-accent">built for what’s next.</span>
           </h1>
-          <p class="ar-hero-lead" data-sa-positioning="lead">SourceA brings together AI tools, agents, workflows, workspaces, evaluation and verifiable execution in one extensible platform. Use the capabilities you need, connect your own systems, and build products or ventures on top.</p>
+          <p class="ar-hero-lead" data-sa-positioning="lead">We build intelligent consumer experiences, community products and the systems that help them grow. Explore what is already live — or bring your own idea.</p>
           <div class="ar-hero-actions sa-hero-cta-row">
-            <a class="ar-btn ar-btn-primary sa-btn-glow" data-sa-primary-cta href="/sourcea/platform">Explore the Platform<span class="ar-btn-arrow">→</span></a>
-            <a class="ar-btn ar-btn-ghost" data-sa-secondary-cta href="/sourcea/forge/terminal">Open Forge<span class="ar-btn-arrow ar-btn-arrow-dark">→</span></a>
+            <a class="ar-btn ar-btn-primary sa-btn-glow" data-sa-primary-cta href="/apps">Explore App Studio<span class="ar-btn-arrow">→</span></a>
+            <a class="ar-btn ar-btn-ghost" data-sa-secondary-cta href="/sourcea/forge/terminal">Try Forge<span class="ar-btn-arrow ar-btn-arrow-dark">→</span></a>
           </div>
           <aside class="sa-taxonomy-box" data-sa-taxonomy>
-            <p><strong>SourceA</strong> is a modular AI platform, not a single-purpose studio or services firm. Forge, Kernel, Chat Unify, AI Console, Cloud Workers, evaluation and App &amp; Venture Studio are connected capabilities you can use independently or together.</p>
+            <p><strong>SourceA</strong> is the studio and execution platform. Forge powers the build. Ideas become products, products earn users, and real work leaves receipts.</p>
           </aside>
         </div>
         <div class="ar-hero-ref-visual ar-visible">
@@ -131,7 +158,7 @@
         <div class="sa-trust-bar" data-sa-trust-bar>
           <article class="sa-trust-stat">
             <span class="sa-trust-stat-label">Agent Atlas</span>
-            <strong class="sa-trust-stat-value sa-trust-link"><a href="https://atlas.noetfield.com" target="_blank" rel="noopener">60 entries</a></strong>
+            <strong class="sa-trust-stat-value"><a href="https://atlas.noetfield.com" target="_blank" rel="noopener">60 entries</a></strong>
             <span class="sa-trust-stat-hint">24 domains · 30 free lessons</span>
           </article>
           <article class="sa-trust-stat">
@@ -141,7 +168,7 @@
           </article>
           <article class="sa-trust-stat">
             <span class="sa-trust-stat-label">Open source</span>
-            <strong class="sa-trust-stat-value sa-trust-link"><a href="https://pypi.org/project/sourcea-boot/" target="_blank" rel="noopener">sourcea-boot</a></strong>
+            <strong class="sa-trust-stat-value"><a href="https://pypi.org/project/sourcea-boot/" target="_blank" rel="noopener">sourcea-boot</a></strong>
             <span class="sa-trust-stat-hint"><a href="https://pypi.org/project/sourcea-boot/" target="_blank" rel="noopener">PyPI eval</a> · <a href="/eval">For developers</a></span>
           </article>
           <article class="sa-trust-stat">
@@ -171,85 +198,25 @@
             <article class="sa-trust-stat">
               <span class="sa-trust-stat-label">Project type</span>
               <strong class="sa-trust-stat-value sa-public-stat">Example</strong>
-              <span class="sa-trust-stat-hint"><span>Run it yourself: pip install sourcea-boot</span></span>
+              <span class="sa-trust-stat-hint">Run it yourself: pip install sourcea-boot</span>
             </article>
           </div>
           <div class="ar-hero-actions" style="margin-top:1.25rem">
             <a class="ar-btn ar-btn-primary sa-btn-glow" data-sa-proof-cta href="/sourcea/proof/live">See live receipt<span class="ar-btn-arrow">→</span></a>
             <a class="ar-btn ar-btn-ghost" href="/sourcea/proof">How verification works</a>
-            <a class="ar-btn ar-btn-ghost" href="/start">48h MVP intake</a>
+            <a class="ar-btn ar-btn-ghost" href="/start">Start on the platform</a>
           </div>
         </div>
       </section>
 
-    <section class="ar-section ar-reveal" id="atlas-free-tools" aria-label="Atlas and free tools">
-        <div class="ar-container">
-          <p class="ar-kicker">Atlas &amp; free tools</p>
-          <h2>Search the atlas, or price one manual process.</h2>
-          <p class="ar-lead">Agent Identity, Trust &amp; Discovery is a capability inside the SourceA platform: entries carry an owner or an honest unclaimed label, a dated verification receipt, and an execution path.</p>
-          <div class="ar-hero-actions" style="margin-top:1.25rem">
-            <a class="ar-btn ar-btn-primary sa-btn-glow" href="https://atlas.noetfield.com" target="_blank" rel="noopener">Open the Atlas<span class="ar-btn-arrow">→</span></a>
-            <a class="ar-btn ar-btn-ghost" href="/calculator">Free leak calculator</a>
-            <a class="ar-btn ar-btn-ghost" href="/audit">Ops Health Audit — $750 CAD</a>
-          </div>
-        </div>
-      </section>
-
-    <section class="ar-section ar-section-muted ar-reveal" id="platform-capabilities" aria-labelledby="sourcea-platform-capabilities-title">
-      <div class="ar-container">
-        <div class="ar-section-head ar-section-head-center">
-          <p class="ar-kicker">Inside SourceA</p>
-          <h2 id="sourcea-platform-capabilities-title">One platform. <span class="ar-hero-accent">Multiple ways to build and operate.</span></h2>
-          <p class="ar-section-copy">Choose a capability, combine several, or connect SourceA to the systems you already use. The platform is larger than any single workspace or venture.</p>
-        </div>
-        <div class="sa-root-lanes">
-          <article class="sa-root-lane">
-            <p class="sa-root-lane-num">01 · Build</p>
-            <h3>Forge &amp; developer tools</h3>
-            <p>Shape ideas into scoped work, applications and reusable workflows.</p>
-            <a href="/sourcea/forge/terminal">Open Forge →</a>
-          </article>
-          <article class="sa-root-lane">
-            <p class="sa-root-lane-num">02 · Core</p>
-            <h3>Kernel &amp; runtime</h3>
-            <p>Use shared execution, context, APIs and runtime capabilities as the foundation.</p>
-            <a href="/sourcea/kernel/">Explore Kernel →</a>
-          </article>
-          <article class="sa-root-lane">
-            <p class="sa-root-lane-num">03 · Workspaces</p>
-            <h3>Chat Unify &amp; AI Console</h3>
-            <p>Work across AI sessions, independent advisors, decisions and review records.</p>
-            <a href="/unify/">Explore Chat Unify →</a>
-          </article>
-          <article class="sa-root-lane">
-            <p class="sa-root-lane-num">04 · Automate</p>
-            <h3>Cloud Workers &amp; workflows</h3>
-            <p>Connect tools, schedule background work and compose operational loops.</p>
-            <a href="/sourcea/loops/">Explore workflows →</a>
-          </article>
-          <article class="sa-root-lane">
-            <p class="sa-root-lane-num">05 · Evaluate</p>
-            <h3>Evaluation &amp; proof</h3>
-            <p>Test behaviour, inspect execution and work from evidence rather than claims.</p>
-            <a href="/eval">Run an evaluation →</a>
-          </article>
-          <article class="sa-root-lane">
-            <p class="sa-root-lane-num">06 · Create</p>
-            <h3>App &amp; Venture Studio</h3>
-            <p>Build and launch applications and ventures on top of the wider SourceA platform.</p>
-            <a href="/apps">Explore the Studio →</a>
-          </article>
-        </div>
-      </div>
-    </section>
-      <a class="sa-scroll-cue" href="#who-are-you"><span class="sa-scroll-cue-dot"></span> Explore the platform</a>
+      <a class="sa-scroll-cue" href="#who-are-you"><span class="sa-scroll-cue-dot"></span> Pick your lane</a>
   </div>
 
     <section class="sa-app-studio-teaser ar-section" id="next-generation-apps" aria-labelledby="sa-nextgen-title"><div class="ar-container">
-    <div class="sa-studio-teaser-head"><div><p class="ar-kicker">A native environment inside SourceA</p>
-      <h2 id="sa-nextgen-title">App &amp; Venture Studio. <span class="ar-hero-accent">One part of a larger platform.</span></h2>
-      <p>Create, test and launch applications or independent ventures using SourceA's wider development, workflow, evaluation and execution capabilities.</p></div>
-      <a class="sa-studio-teaser-link" href="/apps">Explore App &amp; Venture Studio <span aria-hidden="true">↗</span></a></div>
+    <div class="sa-studio-teaser-head"><div><p class="ar-kicker">The source of what's next</p>
+      <h2 id="sa-nextgen-title">From the first spark to <span class="ar-hero-accent">the next breakout app.</span></h2>
+      <p>SourceA combines consumer product thinking, AI-native execution and distribution design. Ship something valuable, help people discover it and learn from what they actually do.</p></div>
+      <a class="sa-studio-teaser-link" href="/apps">Explore the App Studio <span aria-hidden="true">↗</span></a></div>
     <div class="sa-studio-teaser-grid">
       <a id="mirra" data-sa-event="home_mirra_open" class="sa-studio-teaser-card sa-studio-mirra" href="https://mirra-psychology.vercel.app/" target="_blank" rel="noopener noreferrer"><span class="sa-teaser-type">01 / PSYCHOLOGY &amp; SELF-DISCOVERY</span><strong>MIRRA <span aria-hidden="true">↗</span></strong><span>Personality, reflection and meaningful connection.</span><small>INDEPENDENT FOUNDER PROJECT · PUBLIC PREVIEW</small></a>
       <a class="sa-studio-teaser-card sa-studio-atelier" href="https://atelier-connection.vercel.app/" target="_blank" rel="noopener noreferrer"><span class="sa-teaser-type">02 / IDENTITY &amp; CONNECTION</span><strong>Atelier <span aria-hidden="true">↗</span></strong><span>Attraction, identity and intentional relationships.</span><small>INDEPENDENT FOUNDER PROJECT · ADULTS ONLY</small></a>
@@ -259,14 +226,14 @@
   <section class="ar-section ar-section-muted ar-reveal" id="who-are-you" aria-label="What brings you here">
     <div class="ar-container ar-section-head ar-section-head-center">
       <p class="ar-kicker">What brings you here?</p>
-      <h2>One platform, <span class="ar-hero-accent">many ways to use it.</span></h2>
-      <p class="ar-section-copy">Choose the capability that fits your work. You are not required to start with the App &amp; Venture Studio.</p>
+      <h2>One entry, <span class="ar-hero-accent">five real doors.</span></h2>
+      <p class="ar-section-copy">Commercial routing — not a calendar. Each path is self-serve proof, intake, or learn-by-doing today.</p>
       <nav class="sa-segment-grid" aria-label="Audience segments">
-        <a class="sa-segment-card" href="/apps" data-sa-track="segment_startup">Build an app or launch a venture<em>App &amp; Venture Studio · one environment within SourceA</em></a>
-        <a class="sa-segment-card" href="/sourcea/proof/live" data-sa-track="segment_vc_proof">Verify an execution workflow<em>Live proof · evidence · replay</em></a>
-        <a class="sa-segment-card" href="/learn" data-sa-track="segment_beginner">I'm new — show me how to start<em>Learn the platform · choose a capability · build</em></a>
-        <a class="sa-segment-card" href="/sourcea/case-studies/" data-sa-track="segment_agency">Agency / client workflows<em>Applied examples · integrations · delivery</em></a>
-        <a class="sa-segment-card" href="/forge/terminal" data-sa-track="segment_cursor">I build with Cursor daily<em>Forge Terminal · developer workflow · execution</em></a>
+        <a class="sa-segment-card" href="/apps" data-sa-track="segment_startup">Building an app or new startup<em>Explore live apps · scope your idea</em></a>
+        <a class="sa-segment-card" href="/sourcea/proof/live" data-sa-track="segment_vc_proof">VC-grade production proof<em>Live factory receipt · audit-ready</em></a>
+        <a class="sa-segment-card" href="/learn" data-sa-track="segment_beginner">I'm new — show me how to start<em>Quiz → receipt → Forge · self-serve</em></a>
+        <a class="sa-segment-card" href="/sourcea/case-studies/" data-sa-track="segment_agency">Agency / client work<em>Case studies · client proof paths</em></a>
+        <a class="sa-segment-card" href="/forge/terminal" data-sa-track="segment_cursor">I use Cursor daily<em>Forge Terminal · lives in your stack</em></a>
       </nav>
     </div>
   </section>
@@ -283,32 +250,32 @@
     <div class="ar-container">
       <div class="ar-section-head ar-section-head-center">
         <p class="ar-kicker">What SourceA is</p>
-        <h2>A modular platform — <span class="ar-hero-accent">not another point tool.</span></h2>
-        <p class="ar-section-copy">SourceA connects creation, orchestration, workspaces, integrations, evaluation and runtime operations. Governance and proof are built into the execution layer, while each module remains useful on its own.</p>
+        <h2>Verified delivery — <span class="ar-hero-accent">not just another chatbot.</span></h2>
+        <p class="ar-section-copy">AI suggests a plan. Your rules decide what's allowed. Work runs step by step. We check the result. Every job leaves a record — what was done, what was checked, and what you can show a client.</p>
       </div>
       <div class="sa-root-lanes">
         <article class="sa-root-lane">
           <p class="sa-root-lane-num">Founder</p>
           <h3>Run an agentic startup</h3>
-          <p>Create and operate digital products with connected AI capabilities.</p>
+          <p>Platform subscription · unified workspace · verified work on every project.</p>
           <a href="/auth/sign-in">Sign in →</a>
         </article>
         <article class="sa-root-lane">
           <p class="sa-root-lane-num">Builder</p>
           <h3>Developer tools</h3>
-          <p>Build applications, agent workflows and automations with composable tools.</p>
+          <p>Turn requirements into scoped, reviewable work — with checks before anything ships.</p>
           <a href="/sourcea/forge/">Prompt Forge →</a>
         </article>
         <article class="sa-root-lane">
           <p class="sa-root-lane-num">Operator</p>
           <h3>Use the full platform</h3>
-          <p>Connect workspaces, models, APIs, cloud workers and operational workflows.</p>
+          <p>Chat Unify · email · cloud automation — one sign-in.</p>
           <a href="/platform">Platform →</a>
         </article>
         <article class="sa-root-lane">
           <p class="sa-root-lane-num">Evaluator</p>
           <h3>See how it works</h3>
-          <p>Explore capabilities, evaluate behaviour and inspect evidence independently.</p>
+          <p>Walkthroughs · comparisons · what to expect when you verify proof yourself.</p>
           <a href="/sourcea/scenario">See examples →</a>
         </article>
       </div>
@@ -318,9 +285,9 @@
   <section class="ar-section ar-reveal" id="contract-skus">
     <div class="ar-container">
       <div class="ar-section-head ar-section-head-center">
-        <p class="ar-kicker">Optional implementation services</p>
-        <h2>Need help extending <span class="ar-hero-accent">your platform setup?</span></h2>
-        <p class="ar-section-copy">The platform is the product. These separate, scoped engagements are optional support for teams that want implementation, governance or institutional configuration.</p>
+        <p class="ar-kicker">Enterprise contracts</p>
+        <h2>Three contract SKUs — <span class="ar-hero-accent">pick your lane.</span></h2>
+        <p class="ar-section-copy">Domain-scoped offers for operators, Canada regulated teams, and UK institutional buyers. Contract email on each page · technical proof at <a href="/eval">/eval</a>.</p>
       </div>
       <div class="ar-pricing-grid ar-stagger">
         <article class="ar-price-card sa-card-lift">
@@ -366,41 +333,41 @@
     <div class="ar-container">
       <div class="ar-section-head ar-section-head-center">
         <p class="ar-kicker">What you can get</p>
-        <h2>Use SourceA your way. <span class="ar-hero-accent">Start with one capability.</span></h2>
+        <h2>Build · rent · own — <span class="ar-hero-accent">your lane.</span></h2>
       </div>
       <div class="ar-pricing-grid ar-stagger">
         <article class="ar-price-card sa-card-lift">
-          <span class="ar-price-badge">Explore</span>
-          <h3>Public tools &amp; evaluation</h3>
-          <p class="ar-price">Start here</p>
+          <span class="ar-price-badge">Build</span>
+          <h3>Custom machine</h3>
+          <p class="ar-price">Fixed scope</p>
           <ul>
-            <li>Explore the platform and its live capabilities</li>
-            <li>Try Forge and run sourcea-boot evaluation</li>
-            <li>Inspect examples and verifiable outputs</li>
+            <li>Your workflow · your rules · your output</li>
+            <li>Checked workflows · auditable every run</li>
+            <li>Platform path for fast, verified ships</li>
           </ul>
-          <a class="ar-btn ar-btn-ghost ar-btn-sm" href="/sourcea/platform">Explore the platform →</a>
+          <a class="ar-btn ar-btn-ghost ar-btn-sm" href="/start">Request a build →</a>
         </article>
         <article class="ar-price-card is-featured sa-card-lift">
-          <span class="ar-price-badge">Use</span>
-          <h3>Connected workspaces</h3>
-          <p class="ar-price">For individuals &amp; teams</p>
+          <span class="ar-price-badge">Rent</span>
+          <h3>Platform · SaaS</h3>
+          <p class="ar-price">From $2K<small>/mo</small></p>
           <ul>
-            <li>Chat Unify, Forge and cloud workflows</li>
-            <li>Connect models, tools and workspaces</li>
-            <li>Grow from one capability to a full system</li>
+            <li>Chat Unify · Forge · Cloud Workers</li>
+            <li>Team seats · machine dispatch</li>
+            <li>Every run verified · logged</li>
           </ul>
-          <a class="ar-btn ar-btn-primary ar-btn-sm sa-btn-glow" href="/auth/sign-in">Open your workspace →</a>
+          <a class="ar-btn ar-btn-primary ar-btn-sm sa-btn-glow" href="/auth/sign-in">Sign in →</a>
         </article>
         <article class="ar-price-card sa-card-lift">
-          <span class="ar-price-badge">Extend</span>
-          <h3>APIs &amp; integrations</h3>
-          <p class="ar-price">Compose your stack</p>
+          <span class="ar-price-badge">Own</span>
+          <h3>Licensed machine</h3>
+          <p class="ar-price">Custom</p>
           <ul>
-            <li>Connect existing models and services</li>
-            <li>Use platform APIs and developer tools</li>
-            <li>Integrate only the capabilities you need</li>
+            <li>Configured in your stack</li>
+            <li>Same checks and records</li>
+            <li>Enterprise · procurement ready</li>
           </ul>
-          <a class="ar-btn ar-btn-ghost ar-btn-sm" href="/sourcea/kernel/">Explore the technical layer →</a>
+          <a class="ar-btn ar-btn-ghost ar-btn-sm" href="mailto:hello@sourcea.app?subject=License%20inquiry">Talk to us →</a>
         </article>
       </div>
     </div>
@@ -421,8 +388,8 @@
   <section class="ar-section ar-section-muted ar-reveal" id="products">
     <div class="ar-container">
       <div class="ar-section-head ar-section-head-center">
-        <p class="ar-kicker">Platform catalogue · sign in at <a href="/auth/sign-in">/auth/sign-in</a></p>
-        <h2>Use the modules you need. <span class="ar-hero-accent">Connect the rest.</span></h2>
+        <p class="ar-kicker">Products · sign in at <a href="/auth/sign-in">/auth/sign-in</a></p>
+        <h2>Build → verify → deliver → <span class="ar-hero-accent">grow.</span></h2>
       </div>
       <div class="sa-growth-flywheel ar-stagger">
         <article class="sa-growth-stage sa-card-lift is-active">
@@ -457,10 +424,27 @@
     </div>
   </section>
 
+
+  <section class="ar-section ar-reveal" id="agentic" aria-label="For agents and developers">
+    <div class="ar-container">
+      <p class="ar-kicker">Agentic by design</p>
+      <h2>Built for people. <span class="ar-hero-accent">Readable by agents.</span></h2>
+      <p class="ar-lead">SourceA is a platform people use directly — and agents can discover, verify and call. Every surface below is live or honestly labelled; proof is a capability inside the platform, and real work leaves a receipt.</p>
+      <div class="sa-agent-grid">
+        <a class="sa-agent-card sa-trust-stat" href="https://atlas.noetfield.com" target="_blank" rel="noopener"><strong>Agent Atlas</strong><span>60 reference entries · 24 domains · 30 free lessons. Search agents, tools and playbooks with dated verification receipts.</span></a>
+        <a class="sa-agent-card sa-trust-stat" href="/calculator"><strong>Free leak calculator</strong><span>Price one manual process in about a minute — free, no call, shareable result.</span></a>
+        <a class="sa-agent-card sa-trust-stat" href="/llms.txt"><strong>llms.txt</strong><span>The machine-readable map of this platform for crawlers and answer engines.</span></a>
+        <a class="sa-agent-card sa-trust-stat" href="/eval"><strong>Evaluation &amp; proof</strong><span>Run sourcea-boot yourself: PASS or BLOCK before your agents execute.</span></a>
+        <a class="sa-agent-card sa-trust-stat" href="/audit"><strong>Ops Health Audit</strong><span>The done-for-you layer on the platform: $750 CAD, 5 business days, full refund if leaks found total under $750/year.</span></a>
+        <a class="sa-agent-card sa-trust-stat" href="/platform"><strong>Platform capabilities</strong><span>Forge, Kernel &amp; runtime, Chat Unify, Cloud Workers, Evaluation &amp; Proof, App &amp; Venture Studio.</span></a>
+      </div>
+    </div>
+  </section>
+
   <section class="sa-root-cta-band ar-reveal">
     <div class="ar-container">
-      <h2>Build on one connected platform.</h2>
-      <p>Start with a tool, a workspace or an application. Expand when your work needs more.</p>
+      <h2>Stop guessing. Start showing clients real work.</h2>
+      <p>Try free — or sign in and use the full platform today.</p>
       <div class="ar-hero-actions">
         <a class="ar-btn ar-btn-primary sa-btn-glow" href="/sourcea/factories/try-factory-demo">Try it free →</a>
         <a class="ar-btn ar-btn-ghost" href="/auth/sign-in">Sign in to Platform</a>
@@ -487,7 +471,7 @@
       <a href="/sourcea/factories/try-factory-demo">Try it free</a>
       <a href="/auth/sign-in">Platform sign-in</a>
       <a href="/downloads/">Download app</a>
-      <a href="/start">48h MVP</a>
+      <a href="/start">Start</a>
     </nav>
     <nav class="sa-footer-col">
       <h4>Proof</h4>
@@ -501,7 +485,7 @@
       <a href="/apps">App Studio</a>
       <a href="/sourcea/forge/">Prompt Forge</a>
       <a href="/sourcea/pricing">Pricing</a>
-      <a href="/sourcea/48h-mvp">48h MVP hub</a>
+      <a href="/start">Platform start</a>
     </nav>
     <nav class="sa-footer-col" aria-label="Enterprise contracts">
       <h4>Enterprise</h4>
