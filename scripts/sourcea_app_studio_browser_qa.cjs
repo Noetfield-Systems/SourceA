@@ -77,7 +77,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       results.push({size:size.name,width:size.width,overflow,products:cardCount,jsErrors:errors.length,cssLoaded:true,mobileNavigation:size.width<=768?'PASS':'DESKTOP'});
       const home = await page.goto(base + '/', {waitUntil:'domcontentloaded'});
       if(home.status()!==200) throw Error(size.name+': public home HTTP '+home.status());
-      await page.getByRole('heading', {name:/The next generation of apps, built for what’s next/i}).waitFor();
+      await page.getByRole('heading', {name:/One connected platform to build, run and grow what’s next/i}).waitFor();
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
       if(await page.locator('#sa-biz-command.sa-fleet').count()!==1) throw Error(size.name+': live SourceA fleet command console is missing');
@@ -111,7 +111,11 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       if(proofBadge.includes('Live proof')) throw Error(size.name+': stale proof data is still advertised as live');
       const pipelineHeading = await page.locator('[data-biz-panel="pipeline"] .sa-fleet-head').innerText();
       if(!pipelineHeading.includes('pipeline snapshot')) throw Error(size.name+': stale commercial pipeline is not dated as a snapshot');
-      if(await page.locator('.sa-root-lane').count()!==4) throw Error(size.name+': founder, builder, operator and evaluator routes are incomplete');
+      if(await page.locator('.sa-root-lane').count()!==10) throw Error(size.name+': six platform capability cards and four original audience roles are required');
+      if(await page.locator('#platform-capabilities .sa-root-lane').count()!==6) throw Error(size.name+': six connected SourceA platform capabilities are incomplete');
+      for(const role of ['Founder','Builder','Operator','Evaluator']) {
+        if(await page.locator('.sa-root-lane .sa-root-lane-num').filter({hasText:role}).count()!==1) throw Error(size.name+': original '+role+' route is missing');
+      }
       if(await page.locator('.sa-segment-card').count()!==5) throw Error(size.name+': five audience entry paths are required');
       if(await page.locator('.sa-buyer1-trust [data-trust-receipts-lifetime]').count()===0) throw Error(size.name+': live trust / receipt strip is missing');
       if(await page.locator('#sa-phase0-proof-bar [data-phase0-verdict]').count()===0) throw Error(size.name+': sample verification receipt is missing');
@@ -119,6 +123,10 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       if(await page.locator('a[href="/sourcea/forge/terminal"]').count()===0) throw Error(size.name+': Forge Terminal path changed');
       if(await page.locator('a[href="/apps"]').count()===0) throw Error(size.name+': App Studio entrypoint is missing');
       if(await page.locator('.sa-app-studio-teaser').count()!==1) throw Error(size.name+': homepage App Studio teaser is missing');
+      const platform = await page.goto(base + '/sourcea/platform', {waitUntil:'domcontentloaded'});
+      if(platform.status()!==200) throw Error(size.name+': platform route HTTP '+platform.status());
+      await page.getByRole('heading', {name:/Build, connect and operate intelligent work/i}).waitFor();
+      if(await page.locator('#platform-map .sa-root-lane').count()!==6) throw Error(size.name+': platform capability map is incomplete');
       if(await page.locator('a[href="https://sourcea-forge-previews.pages.dev/"]').count()===0) throw Error(size.name+': Forge campaign estimator is missing');
       await page.screenshot({path:path.join(shots,'home-'+size.name+'.png'),fullPage:true,animations:'disabled'});
       await page.close();
