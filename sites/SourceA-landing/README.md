@@ -1,34 +1,35 @@
-# SourceA commercial landing
+# SourceA platform site
 
-**NOT Noetfield** — Buyer 1 · platform eng · Asset B DFY  
+**Platform-first product identity:** SourceA is a modular AI platform. App & Venture Studio is one environment within it; it is not the whole platform. Preserve SourceA's distinct public identity and the legal/product boundaries documented in the canonical site.
+
 **Law:** `SOURCEA_ASSET_B_GOVERNED_AGENTIC_AUTOMATION_LOCKED_v1.md` · `SOURCEA_UNIFIED_PORTFOLIO_COMMERCIAL_SSOT_LOCKED_v3.1.md`
 
-## Canonical site (green-unified — 12 pages)
+## Canonical site
 
-**Run recipe** — sync · deploy · validate · receipt:
+Source files live in `green-unified/`. The public home is generated from `founder-home.html`, with `platform.html` as the capability overview.
+
+Local design loop:
 
 ```bash
 bash SourceA-landing/green-unified/scripts/run-recipe.sh
-bash SourceA-landing/green-unified/scripts/run-recipe.sh --open --e2e   # + browser + Playwright
+bash SourceA-landing/green-unified/scripts/run-recipe.sh --open --e2e
 bash SourceA-landing/green-unified/open.sh
 ```
 
-Live: **http://127.0.0.1:5180/sourcea/** · Receipt: `~/.sina/sourcea-landing-run-receipt-v1.json`  
-Detail: `SourceA-landing/green-unified/README.md`
+Live: `https://sourcea.app/`
 
-| Layout | Path |
-|--------|------|
-| **Canonical (Agent Run)** | `green-unified/` |
+## Production deployment
 
-Witness BC (separate brand): `bash witnessbc-site/scripts/run-recipe.sh`
+Sina Founder OS owns the Cloudflare credential, the existing `sourcea-com` Pages deployment and the durable production receipt. SourceA's own Actions workflow only stages and validates. It must not expect a duplicate `CLOUDFLARE_API_TOKEN` secret or deploy independently.
 
-## Copy
+## Platform surface
 
-- **From:** hello@sourcea.app  
-- **Site:** https://sourcea.com  
-- **Category:** Execution Proof Infrastructure — policy at dispatch · ledger + replay  
-- **SKUs:** $750 audit · $3–10K DFY · $2–5K/mo retainer  
+- Forge and developer tools
+- Kernel and runtime
+- Chat Unify and AI Console workspaces
+- Cloud Workers, connectors and workflow loops
+- Evaluation, observability and proof
+- App & Venture Studio
+- Optional scoped implementation support
 
-## Also on disk
-
-**Desktop:** bootstrap once if paths missing, then `cd ~/Desktop/agentrun-app && ./serve.sh` → Agent Run :5180/sourcea/
+Witness BC remains a separate venture and brand.
