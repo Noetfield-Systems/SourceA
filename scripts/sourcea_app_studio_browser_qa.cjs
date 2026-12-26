@@ -123,12 +123,13 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       if(await page.locator('a[href="/sourcea/forge/terminal"]').count()===0) throw Error(size.name+': Forge Terminal path changed');
       if(await page.locator('a[href="/apps"]').count()===0) throw Error(size.name+': App Studio entrypoint is missing');
       if(await page.locator('.sa-app-studio-teaser').count()!==1) throw Error(size.name+': homepage App Studio teaser is missing');
+      if(await page.locator('a[href="https://sourcea-forge-previews.pages.dev/"]').count()===0) throw Error(size.name+': Forge campaign estimator is missing');
+      await page.screenshot({path:path.join(shots,'home-'+size.name+'.png'),fullPage:true,animations:'disabled'});
       const platform = await page.goto(base + '/sourcea/platform.html', {waitUntil:'domcontentloaded'});
       if(platform.status()!==200) throw Error(size.name+': platform route HTTP '+platform.status());
       await page.getByRole('heading', {name:/Build, connect and operate intelligent work/i}).waitFor();
       if(await page.locator('#platform-map .sa-root-lane').count()!==6) throw Error(size.name+': platform capability map is incomplete');
-      if(await page.locator('a[href="https://sourcea-forge-previews.pages.dev/"]').count()===0) throw Error(size.name+': Forge campaign estimator is missing');
-      await page.screenshot({path:path.join(shots,'home-'+size.name+'.png'),fullPage:true,animations:'disabled'});
+      await page.screenshot({path:path.join(shots,'platform-'+size.name+'.png'),fullPage:true,animations:'disabled'});
       await page.close();
     }
     const journey = await browser.newPage();
