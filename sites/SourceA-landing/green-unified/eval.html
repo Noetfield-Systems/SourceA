@@ -69,13 +69,13 @@
     </div>
   </section>
 
-  <section class="ar-section ar-section-muted ar-reveal" aria-label="Live boot proof">
+  <section class="ar-section ar-section-muted ar-reveal" aria-label="Recorded sample boot proof">
     <div class="ar-container">
       <div class="sa-trust-bar" data-sa-trust-bar>
         <article class="sa-trust-stat">
           <span class="sa-trust-stat-label">Proof checks</span>
-          <strong class="sa-trust-stat-value" data-trust-valid-yes>4/4</strong>
-          <span class="sa-trust-stat-hint">Live sample · checks passing</span>
+          <strong class="sa-trust-stat-value">1 PASS · 3 SKIP</strong>
+          <span class="sa-trust-stat-hint">Recorded sample · SKIP = not configured</span>
         </article>
         <article class="sa-trust-stat">
           <span class="sa-trust-stat-label">Boot gate</span>
@@ -84,7 +84,7 @@
         </article>
         <article class="sa-trust-stat">
           <span class="sa-trust-stat-label">sourcea-boot</span>
-          <strong class="sa-trust-stat-value"><span data-trust-github-stars>—</span> ★</strong>
+          <strong class="sa-trust-stat-value sa-trust-link"><a href="https://pypi.org/project/sourcea-boot/" target="_blank" rel="noopener">PyPI</a></strong>
           <span class="sa-trust-stat-hint"><a href="https://pypi.org/project/sourcea-boot/" target="_blank" rel="noopener">PyPI v0.1.1</a></span>
         </article>
         <article class="sa-trust-stat">
@@ -95,7 +95,7 @@
       </div>
       <div class="sa-terminal sa-terminal-light ar-reveal" style="margin-top:2rem">
         <div class="sa-terminal-head"><span class="sa-dot red"></span><span class="sa-dot yellow"></span><span class="sa-dot green"></span><span>replay · sourcea-boot</span></div>
-        <p class="sa-boot-terminal-label">Last factory boot · 2026-07-02 07:29:34 UTC · PASS</p>
+        <p class="sa-boot-terminal-label">Recorded sample boot · 2026-07-02 07:29:34 UTC · 1 PASS · 3 SKIP (not configured)</p>
         <pre class="sa-terminal-body" id="sa-terminal-replay"><span class="sa-t-prompt">$</span> sourcea-boot --json
 <span class="sa-t-ok">SOURCEA_BOOT PASS</span> <span class="sa-t-dim">ok=true</span>
   <span class="sa-t-warn">[SKIP]</span> policy_version: no policy file (POLICY.md) (not configured)
@@ -104,7 +104,7 @@
   <span class="sa-t-warn">[SKIP]</span> queue_truth: no queue files configured (not configured)
 <span class="sa-t-dim">REPORT=receipts/sourcea-boot/BOOT_REPORT.json</span><span class="sa-t-cursor">▋</span></pre>
       </div>
-      <p class="sa-metric-note" style="margin-top:1rem;text-align:center">Terminal injects from live <code>boot-proof.json</code> on deploy — same output you can verify on this page, no call required.</p>
+      <p class="sa-metric-note" style="margin-top:1rem;text-align:center">Recorded sample from 2026-07-02 — run the current version yourself in five minutes: <code>pip install sourcea-boot</code>.</p>
       <p style="text-align:center;margin-top:1rem"><a class="ar-btn ar-btn-primary ar-btn-sm" href="/sourcea/proof/live">See live receipt</a></p>
     </div>
   </section>
