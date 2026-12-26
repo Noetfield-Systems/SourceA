@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manual process cost calculator | SourceA</title>
+  <meta name="description" content="Calculates the annual cost of a manual business process from touch frequency, duration, hourly rate and headcount." />
+  <link rel="stylesheet" href="/assets/agentrun.css" />
+  <link rel="stylesheet" href="/sourcea/sourcea.css" />
+</head>
+<body class="ar-body sa-v2">
+<main id="main-content"><section class="ar-section"><div class="ar-container" style="max-width:36rem">
+  <h1>Manual process cost calculator</h1>
+  <h2>What is this process costing you?</h2>
+  <p>Four numbers. Annual cost, and whether it is worth fixing.</p>
+    <form id="leak-calc" aria-label="Manual process cost calculator">
+      <p><label>Times a week someone touches it<br><input type="number" id="lc-touches" min="0" step="any" value="20"></label></p>
+      <p><label>Minutes per touch (include the context switch)<br><input type="number" id="lc-minutes" min="0" step="any" value="10"></label></p>
+      <p><label>Their hourly rate before overhead ($)<br><input type="number" id="lc-rate" min="0" step="any" value="30"></label></p>
+      <p><label>How many people do this<br><input type="number" id="lc-people" min="0" step="any" value="1"></label></p>
+      <p>Annual cost of this one process</p>
+      <p><strong id="lc-result">$0</strong></p>
+      <p id="lc-verdict"></p>
+    </form>
+    <script>
+    (function(){function n(id){var v=parseFloat(document.getElementById(id).value);return isNaN(v)||v<0?0:v;}
+    function calc(){var annual=n('lc-touches')*n('lc-minutes')/60*n('lc-rate')*1.3*n('lc-people')*48;
+      document.getElementById('lc-result').textContent='$'+Math.round(annual).toLocaleString('en-CA')+' / year';
+      document.getElementById('lc-verdict').textContent=annual<3000?
+        'Under the $3,000 floor: leave it alone for now. Automating it is a hobby, not an investment.':
+        'Worth fixing. Maximum sensible spend (4x cap): $'+Math.round(annual*4).toLocaleString('en-CA')+'.';}
+    ['lc-touches','lc-minutes','lc-rate','lc-people'].forEach(function(id){
+      document.getElementById(id).addEventListener('input',calc);});calc();})();
+    </script>
+  <p><a href="/audit"><strong>Find the rest — $750 audit →</strong></a></p>
+  <p>Calculator by <a href="/">SourceA</a></p>
+</div></section></main>
+</body>
+</html>

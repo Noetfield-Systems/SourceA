@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Double data entry: the leak nobody complains about | SourceA</title>
+  <meta name="description" content="How to find every double-entry chain in your operation, what it costs, the error cost nobody counts, and what fixing it actually looks like." />
+  <meta name="theme-color" content="#044441" />
+  <link rel="canonical" href="https://sourcea.app/double-data-entry" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Inter:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="/assets/agentrun.css" />
+  <link rel="stylesheet" href="/sourcea/sourcea.css" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+</head>
+<body class="ar-body sa-v2 sa-agentic" data-sa-page="double-data-entry">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="ar-header sa-header"><div class="ar-container ar-header-shell"><div class="ar-header-inner">
+  <a class="ar-logo" href="/" aria-label="SourceA home"><span class="ar-logo-text">Source<span class="ar-logo-run sa-logo-run">A</span></span></a>
+  <nav class="ar-nav" aria-label="Primary">
+    <a href="/calculator">Calculator</a><a href="/ops-audit-checklist">Checklist</a>
+    <a href="/toolkit">Toolkit</a><a href="/guides">Guides</a><a href="/audit">Audit</a>
+  </nav>
+</div></div></header>
+<main id="main-content">
+  <section class="ar-section ar-page-hero sa-sub-hero"><div class="ar-container" style="max-width:42rem">
+    <nav class="ar-breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a><span class="ar-breadcrumb-sep">/</span><span>Double data entry</span></nav>
+    <p class="ar-kicker">Guide</p>
+    <h1>Double data entry: the leak nobody complains about</h1>
+    <p class="ar-lead">Somebody in your business types the same information into two places every day. They have done it so long that nobody experiences it as a problem. That is exactly why it is expensive.</p>
+  </div></section>
+  <section class="ar-section"><div class="ar-container sa-legal-prose" style="max-width:42rem">
+    <h2>Why it hides</h2>
+    <p>Loud problems get fixed. Double entry is quiet: it never fails, never throws an error, never causes an argument. It just consumes ten minutes at a time, several times a day, forever. Ask your team what is broken and nobody will mention it. Ask them to narrate one job end to end and you will watch it happen three times.</p>
+    <h2>How to find every instance</h2>
+    <p>Follow one unit of work — one booking, one quote, one order — from first contact to paid, and write down every place a human puts information into a system. Then mark every field that appeared more than once.</p>
+    <p>The common chains, in roughly the order we find them:</p>
+    <ul>
+      <li>Enquiry arrives by email or phone → typed into a spreadsheet → typed into a CRM</li>
+      <li>Quote built in a document → re-keyed into the invoice tool when accepted</li>
+      <li>Booking taken by phone → written in a diary → copied into a calendar → copied into a job sheet</li>
+      <li>Supplier invoice → typed into accounting → typed again into a job-costing sheet</li>
+      <li>Payment taken on a card terminal → reconciled by hand against the accounting system</li>
+      <li>New customer details → entered into billing, into the mailing list, and into the delivery system separately</li>
+    </ul>
+    <h2>What it costs</h2>
+    <p>Use loaded cost, not salary: hourly rate plus roughly 30%. Then touches per week × minutes per touch ÷ 60 × loaded rate × number of people × 48 weeks. <a href="/calculator">The calculator does this</a> if you would rather not.</p>
+    <p>Two admin staff at $28/hour, re-keying for 25 minutes a day each, is about <strong>$8,700 a year</strong>. That is one chain. Most operations have four or five.</p>
+    <h2>The error cost nobody counts</h2>
+    <p>Every re-key is a chance to transpose a number. The direct labour cost is the visible half. The invisible half is the wrong address, the invoice for the wrong amount, the booking on the wrong day — and the hours spent finding and fixing each one, usually by someone senior and usually in front of a customer.</p>
+    <h2>What fixing it actually looks like</h2>
+    <p>Ranked by what we most often recommend:</p>
+    <ol>
+      <li><strong>Delete the second system.</strong> The cheapest automation is the one you do not build. Often the spreadsheet exists because of one report nobody reads any more.</li>
+      <li><strong>Use the native integration.</strong> Most tools already talk to each other and nobody turned it on. This is free and takes an afternoon.</li>
+      <li><strong>One automation tool.</strong> Zapier, Make or n8n moving records between two systems on a trigger. <a href="/zapier-vs-make-vs-n8n">Which one depends on volume and shape</a>.</li>
+      <li><strong>Custom build.</strong> Last resort. Correct when the logic is genuinely yours and no off-the-shelf tool models it.</li>
+    </ol>
+    <p>Most double entry is solved at steps 1 and 2, for nothing. Anyone who leads with step 4 is selling you step 4.</p>
+
+    <h2>Find out where your operation is leaking.</h2>
+    <p>$750 CAD · fixed price · delivered in 5 business days · no call required</p>
+    <p><a href="/buy/audit"><strong>Buy the audit →</strong></a></p>
+    <p>Card payment. If we find nothing worth more than $750 a year, you get refunded.</p>
+  </div></section>
+</main>
+<footer class="ar-section"><div class="ar-container" style="max-width:42rem">
+  <p>Ops Health Audit · $750 CAD · 5 business days · <a href="/buy/audit">Buy the audit →</a></p>
+  <p>SourceA is a product of Noetfield Systems Inc. (Canada) · <a href="mailto:hello@sourcea.app">hello@sourcea.app</a> · <a href="/privacy">Privacy</a></p>
+</div></footer>
+</body>
+</html>

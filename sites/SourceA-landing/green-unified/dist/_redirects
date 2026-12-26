@@ -1,3 +1,16 @@
+/audit  /audit.html  200
+/calculator  /calculator.html  200
+/toolkit  /toolkit.html  200
+/tools  /tools.html  200
+/embed  /embed.html  200
+/guides  /guides.html  200
+/ops-audit-checklist  /ops-audit-checklist.html  200
+/what-automation-costs  /what-automation-costs.html  200
+/free-vs-paid-audit  /free-vs-paid-audit.html  200
+/missed-calls  /missed-calls.html  200
+/double-data-entry  /double-data-entry.html  200
+/zapier-vs-make-vs-n8n  /zapier-vs-make-vs-n8n.html  200
+/embed/calculator  /embed/calculator.html  200
 /operating-brain-install  /sourcea/operating-brain-install.html  200
 /ai-value-governance  /sourcea/ai-value-governance.html  200
 /enterprise-ai-control-plane  /sourcea/enterprise-ai-control-plane.html  200
