@@ -158,8 +158,9 @@ def write_redirects(dist: Path, *, html_rewrites: bool = False) -> list[str]:
                 continue
             add(f"{clean}  {file_url}  200")
 
-    for src, dest in FUNNEL_REWRITE_200:
-        add(f"{src}  {dest}  200")
+    # Funnel pages are copied to dist root; Pages Pretty URLs already serves
+    # audit.html at /audit. A 200 rewrite to .html loops (308) with Pretty
+    # URLs - verified live 2026-12-26 - so no _redirects entry for funnel.
 
     contract_srcs = {src for src, _ in CONTRACT_REWRITE_200}
     for src, dest in CONTRACT_REWRITE_200:
