@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SourceA v4 app studio source-quality gate. Stdlib only; no external services."""
+"""SourceA platform and App & Venture Studio source-quality gate. Stdlib only."""
 from __future__ import annotations
 import json
 import re
@@ -42,19 +42,23 @@ def main():
     def need(ok,label):
         if not ok:errors.append(label)
     need(pos.get("schema")=="sourcea-positioning-v1","positioning schema")
-    need(pos.get("version")=="4.0.0","latest PR #116 positioning version")
-    need(pos.get("primary_cta")=="/apps","App Studio primary CTA source of truth")
+    need(pos.get("version")=="5.0.0","platform-first positioning SSOT version")
+    need(pos.get("primary_cta")=="/sourcea/platform","SourceA platform is the primary homepage CTA")
     need(pos.get("secondary_cta")=="/sourcea/forge/terminal","Forge Terminal secondary CTA source of truth")
-    need(pos.get("app_studio_path")=="/apps","studio path")
-    need('("/apps", "/sourcea/app-studio")' in routes and '("/studio", "/sourcea/app-studio")' in routes,"both alias routes")
+    need(pos.get("app_studio_path")=="/apps","App & Venture Studio canonical path")
+    need(pos.get("app_studio_pillar") and "one" in pos.get("app_studio_pillar","").lower(),"App & Venture Studio is a distinct platform pillar")
+    need(len(pos.get("platform_pillars") or [])>=6,"six connected platform capability pillars are defined")
+    need('("/apps", "/sourcea/app-studio")' in routes and '("/studio", "/sourcea/app-studio")' in routes,"both App Studio alias routes")
     need("sourcea-positioning-wire-v1.js" in home,"positioning wire preserved")
-    need("app-studio-teaser.css" in home and "next-generation-apps" in home,"latest PR #116 App Studio teaser is on homepage")
-    need("The next generation of apps," in home and "built for what’s next." in home,"latest PR #116 homepage positioning is restored")
+    need("app-studio-teaser.css" in home and "next-generation-apps" in home,"App & Venture Studio teaser remains on homepage")
+    need("One connected platform to" in home and "build, run and grow what’s next." in home,"platform-first homepage positioning is present")
     need("sa-app-studio-teaser" in home,"full App Studio teaser section is present")
     need("sourcea/proof/live" in home and "sourcea/forge/terminal" in home,"existing execution/proof links retained")
-    need('id="sa-biz-command"' in home and "sa-fleet" in home,"approved live fleet command console restored")
+    need('id="sa-biz-command"' in home and "sa-fleet" in home,"approved live fleet command console retained")
     need(home.count("data-biz-tab=")==4,"four live command-console tabs retained")
-    need(home.count('class="sa-root-lane"')==4 and home.count('class="sa-segment-card"')==5,"all original audience lanes and entry routes retained")
+    need(home.count('class="sa-root-lane"')==10 and home.count('class="sa-segment-card"')==5,"six platform capabilities plus four original audience lanes and five entry paths retained")
+    need(all(f'<p class="sa-root-lane-num">{name}</p>' in home for name in ("Founder","Builder","Operator","Evaluator")),"original Founder, Builder, Operator and Evaluator lanes retained")
+    need(all(f'href="{route}"' in home for route in ("/apps","/sourcea/proof/live","/learn","/sourcea/case-studies/","/forge/terminal")),"all five original audience entry routes retained")
     need("data-trust-receipts-lifetime" in home and "data-phase0-verdict" in home,"live trust strip and sample verification receipt retained")
     need('href="/sourcea/kernel/"' in home and 'href="/apps"' in home,"Kernel and App Studio remain directly reachable")
     need("https://sourcea-forge-previews.pages.dev/" in home,"Forge campaign estimator retained")
@@ -75,16 +79,16 @@ def main():
     need("data-studio-share=\"mirra\"" in studio and "data-studio-share=\"atelier\"" in studio and "data-studio-share=\"sourcea\"" in studio,"three real share invitations")
     need('id="studio-share-status"' in studio and 'role="status"' in studio,"accessible sharing feedback")
     need("navigator.share" in share and "navigator.clipboard.writeText" in share,"native share and clipboard fallback")
-    need(".share-grid" in css and ".share-actions" in css,"responsive share UI")
+    need(".share-grid" in css and ".share-actions" in css,"responsive sharing UI")
     need("menu-open" in studio and 'aria-expanded' in studio,"accessible mobile navigation")
     need('prefers-reduced-motion' in css and 'focus-visible' in css,"motion and keyboard accessibility")
     need("max-width:540px" in css and "max-width:780px" in css,"mobile responsive rules")
     need("max-width:610px" in teaser,"homepage teaser asset mobile responsive rule")
     need(len(set(audit.links))>=8,"studio has useful distinct destinations")
     need(not re.search(r'fake users|100k users|verified investor interest|guaranteed viral',studio,re.I),"no fabricated traction")
-    need("id=\"work\"" in studio and "id=\"method\"" in studio and "id=\"partners\"" in studio,"navigation anchors")
+    need('id="work"' in studio and 'id="method"' in studio and 'id="partners"' in studio,"navigation anchors")
     need(not any(x.startswith("http://") for x in audit.links),"external links use HTTPS")
-    result={"schema":"sourcea.app-studio-source-quality-v1","ok":not errors,"studio_links":len(audit.links),"studio_tags":len(audit.tags),"approved_homepage":"PR116-full-command-center-v4","errors":errors}
+    result={"schema":"sourcea.app-studio-source-quality-v1","ok":not errors,"studio_links":len(audit.links),"studio_tags":len(audit.tags),"approved_homepage":"FOUNDER_PLATFORM_FIRST_V5_WITH_PR116_COMMAND_CENTER","errors":errors}
     print(json.dumps(result,indent=2))
     return 0 if not errors else 1
 if __name__=="__main__":raise SystemExit(main())
