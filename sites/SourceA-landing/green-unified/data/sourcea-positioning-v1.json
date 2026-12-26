@@ -1,17 +1,17 @@
 {
   "schema": "sourcea-positioning-v1",
-  "version": "4.0.0",
-  "saved_at": "2026-11-21T08:50:00Z",
-  "one_line": "SourceA is an AI-native app and venture studio creating intelligent consumer products, with Forge execution and verifiable delivery built in.",
-  "hero_eval_line": "Evaluate in 5 minutes — sourcea-boot PASS or BLOCK — no sales call",
+  "version": "5.0.0",
+  "saved_at": "2026-12-26T00:00:00Z",
+  "one_line": "SourceA is a modular AI platform for building, connecting, evaluating and operating intelligent products, workflows and ventures.",
+  "hero_eval_line": "Explore the platform, try live tools and evaluate execution before you build.",
   "legal_entity": "Noetfield Systems Inc.",
   "hero": {
-    "kicker": "AI-native apps · ventures · proof-backed execution",
-    "category_tag": "AI-native app & venture studio · verified execution",
-    "h1_line1": "The next generation of apps,",
-    "h1_accent": "built for what’s next.",
-    "lead": "We build intelligent consumer experiences, community products and the systems that help them grow. Explore what is already live — or bring your own idea.",
-    "taxonomy_html": "<strong>SourceA</strong> is the studio and execution platform. Forge powers the build. Ideas become products, products earn users, and real work leaves receipts."
+    "kicker": "One platform · many ways to build, connect and operate",
+    "category_tag": "Modular AI platform · products · agents · workflows",
+    "h1_line1": "One connected platform to",
+    "h1_accent": "build, run and grow what’s next.",
+    "lead": "SourceA brings together AI tools, agents, workflows, workspaces, evaluation and verifiable execution in one extensible platform. Use the capabilities you need, connect your own systems, and build products or ventures on top.",
+    "taxonomy_html": "<strong>SourceA</strong> is a modular platform, not a single-purpose studio or services firm. Forge, Kernel, Chat Unify, AI Console, Cloud Workers, evaluation, and App &amp; Venture Studio are connected capabilities you can use independently or together."
   },
   "hero_denylist": [
     "Book a scope call",
@@ -28,42 +28,42 @@
     "sa-buy-bar"
   ],
   "eval_path": "/eval",
-  "brain_subtitle": "AI execution platform — builds, automations, and agent workflows",
+  "brain_subtitle": "A modular AI platform for building, connecting and operating real work",
   "composer_placeholder": "What are you trying to run, build, or automate?",
-  "brain_greet_html": "Hi — I'm <strong>Brain</strong>. SourceA is an <strong>AI execution platform</strong> — real builds, automations, and agent workflows, with a verifiable receipt on every run.<br><span class='sa-brain-hint'>Try Forge Terminal, run <strong>sourcea-boot</strong> on /eval, or ask for examples — no pitch until you want one.</span>",
+  "brain_greet_html": "Hi — I'm <strong>Brain</strong>. SourceA is a <strong>modular AI platform</strong>. Explore the tools, connect workflows, build products, evaluate results and run work through the capabilities that fit your stack.",
   "proof_is_feature_not_product": true,
-  "brand_definition": "AI-native app and venture studio with Forge execution and verifiable delivery",
-  "executive_summary": "SourceA builds intelligent consumer experiences and early venture concepts, backed by Forge for execution, proof and responsible iteration. Live product previews and working tools are evidence; adoption and revenue are measured, never invented.",
-  "external_headline": "The source of what's next — intelligent apps, next-generation ventures and verifiable AI execution.",
+  "brand_definition": "A modular AI platform for building, connecting, evaluating and operating intelligent products, workflows and ventures.",
+  "executive_summary": "SourceA is an extensible platform that brings together AI workspaces, agent and workflow tools, development and runtime capabilities, evaluation, observability and proof. App & Venture Studio is one native environment in the platform, not the platform's entire identity. Teams and builders can use individual capabilities or connect them into larger systems.",
+  "external_headline": "One connected AI platform for building, connecting and operating what comes next.",
   "outcome_bullets": [
-    "Run real AI work (not just chat)",
-    "Ship client deliverables faster",
-    "Automate research, content, and dev tasks",
-    "Show clients what ran and why (proof built in)"
+    "Build applications, agents and reusable workflows",
+    "Connect models, tools, APIs and existing systems",
+    "Evaluate, observe and improve real execution",
+    "Launch products and ventures on shared platform capabilities"
   ],
   "forge_public_demo": "/sourcea/forge/terminal",
   "acquisition_chain": [
-    "Prompt",
-    "Forge execution",
-    "Agents & automation",
-    "Quality gate",
-    "Proof & receipts",
-    "Client delivery",
-    "Retention"
+    "Explore capabilities",
+    "Compose a workspace",
+    "Build applications and workflows",
+    "Connect tools and systems",
+    "Evaluate and observe",
+    "Run and verify",
+    "Extend and grow"
   ],
   "live_proof_url": "https://pureflow.sourcea.app/",
   "revenue_target_30d": {
     "customers": 3,
     "revenue_band_usd": "$3,000–$10,000"
   },
-  "primary_cta": "/apps",
-  "primary_cta_label": "Explore App Studio",
+  "primary_cta": "/sourcea/platform",
+  "primary_cta_label": "Explore the Platform",
   "secondary_cta": "/sourcea/forge/terminal",
-  "secondary_cta_label": "Try Forge",
-  "tertiary_cta": "/start",
-  "tertiary_cta_label": "Request a build",
-  "intake_cta": "/start",
-  "intake_cta_label": "Request a build",
+  "secondary_cta_label": "Open Forge",
+  "tertiary_cta": "/apps",
+  "tertiary_cta_label": "Explore App & Venture Studio",
+  "intake_cta": "/sourcea/forge/terminal",
+  "intake_cta_label": "Start building",
   "escalation_cta": "https://cal.com/sourcea/proof-demo",
   "escalation_cta_label": "Talk to a human",
   "sales_email": "hello@sourcea.app",
@@ -100,6 +100,44 @@
   "homepage_no_buy_chrome": true,
   "homepage_max_hero_ctas": 2,
   "app_studio_path": "/apps",
-  "app_studio_pillar": "Consumer AI · Community · Utility · Growth",
-  "venture_ownership_boundary": "Showcased MIRRA and Atelier are independent founder ventures; inclusion in the SourceA showcase does not imply ownership or financing."
+  "app_studio_pillar": "A native platform environment for creating, testing and launching consumer apps and independent ventures.",
+  "venture_ownership_boundary": "App & Venture Studio is one platform environment. Showcased MIRRA and Atelier remain independent founder ventures; inclusion in SourceA does not imply ownership or financing.",
+  "platform_pillars": [
+    {
+      "id": "forge",
+      "name": "Forge & developer tools",
+      "description": "Turn ideas and requirements into scoped, reviewable work.",
+      "url": "/sourcea/forge/terminal"
+    },
+    {
+      "id": "kernel",
+      "name": "Kernel & runtime",
+      "description": "Core execution, context and reusable platform capabilities.",
+      "url": "/sourcea/kernel/"
+    },
+    {
+      "id": "workspaces",
+      "name": "Chat Unify & AI Console",
+      "description": "A multi-model workspace for sessions, advisor review and decision records.",
+      "url": "/unify/"
+    },
+    {
+      "id": "automation",
+      "name": "Cloud Workers & workflows",
+      "description": "Compose background tasks, connectors and operational loops.",
+      "url": "/sourcea/loops/"
+    },
+    {
+      "id": "evaluation",
+      "name": "Evaluation & proof",
+      "description": "Evaluate platform behaviour and inspect verifiable execution.",
+      "url": "/eval"
+    },
+    {
+      "id": "studio",
+      "name": "App & Venture Studio",
+      "description": "Build and launch applications and ventures on top of the platform.",
+      "url": "/apps"
+    }
+  ]
 }
