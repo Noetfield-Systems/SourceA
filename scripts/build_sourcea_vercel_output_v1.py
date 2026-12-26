@@ -19,11 +19,29 @@ DIST = GREEN / "dist"
 VENDORED_ASSETS = ROOT / "SourceA-landing" / "vercel-static" / "assets"
 DESKTOP_ASSETS = Path.home() / "Desktop" / "agentrun-app" / "assets"
 
-ALLOW_SUFFIX = {".html", ".css", ".js", ".svg", ".json", ".mp4", ".webp", ".png", ".jpg", ".dmg", ".txt"}
+ALLOW_SUFFIX = {".html", ".css", ".js", ".svg", ".json", ".mp4", ".webp", ".png", ".jpg", ".dmg", ".txt", ".xml", ".ico"}
 PROOF_PACK_NAME = "phase1-proof-pack-public-v1.json"
 PROOF_PACK_SCHEMA = "sourcea-phase1-proof-pack-public-v1"
 BRAIN_CHAT_CONFIG = "sourcea-brain-chat-config-v1.json"
 BRAIN_CHAT_CONFIG_SCHEMA = "sourcea-brain-chat-config-v1"
+# Ops Leak funnel pages live at the domain root (/audit, /calculator, ...),
+# not under /sourcea/. The build wipes dist, so they must be copied to the
+# dist root on every build or the deploy deletes them (2026-12-26 incident).
+FUNNEL_ROOT_PAGES = (
+    "audit.html",
+    "calculator.html",
+    "toolkit.html",
+    "tools.html",
+    "embed.html",
+    "guides.html",
+    "ops-audit-checklist.html",
+    "what-automation-costs.html",
+    "free-vs-paid-audit.html",
+    "missed-calls.html",
+    "double-data-entry.html",
+    "zapier-vs-make-vs-n8n.html",
+)
+ROOT_STATIC_FILES = ("llms.txt", "sitemap.xml", "robots.txt")
 
 
 def _copy_tree(src: Path, dest: Path) -> int:
@@ -121,9 +139,21 @@ def build(*, clean: bool = True) -> dict:
         legal_src = GREEN / legal
         if legal_src.is_file():
             shutil.copy2(legal_src, DIST / legal)
-    llms_src = GREEN / "llms.txt"
-    if llms_src.is_file():
-        shutil.copy2(llms_src, DIST / "llms.txt")
+    for name in ROOT_STATIC_FILES:
+        src = GREEN / name
+        if src.is_file():
+            shutil.copy2(src, DIST / name)
+    for name in FUNNEL_ROOT_PAGES:
+        src = GREEN / name
+        if not src.is_file():
+            raise SystemExit(f"FAIL: funnel page missing: {src}")
+        shutil.copy2(src, DIST / name)
+    embed_src = GREEN / "embed"
+    if embed_src.is_dir():
+        embed_dest = DIST / "embed"
+        if embed_dest.is_dir():
+            shutil.rmtree(embed_dest)
+        shutil.copytree(embed_src, embed_dest)
 
     sys.path.insert(0, str(ROOT / "scripts"))
     from strip_sourcea_landing_buy_chrome_v1 import strip_tree  # noqa: WPS433
