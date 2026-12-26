@@ -21,6 +21,28 @@ For material product/UX, strategy, growth, community, token/capital and launch w
 
 For release work on `sourcea.app`, use [the production release runbook](docs/SOURCEA_APP_CLOUDFLARE_PAGES_ONLY_LOCKED_v1.md). It records the existing Cloudflare Pages project, GitHub Actions production secret names and public verification steps. Credential values belong in GitHub Actions secrets and the owner's password manager.
 
+## SourceA product identity — modular platform (Founder direction, 2026-12-26)
+
+SourceA is a **modular AI platform** for building, connecting, evaluating and operating intelligent products, applications, agents, workspaces, workflows and ventures. Do not collapse it into a single App & Venture Studio, AI governance service, workflow consultancy or implementation-services provider.
+
+The platform has distinct, composable capability areas:
+- Forge and developer tools.
+- Kernel and runtime.
+- Chat Unify and AI Console workspaces.
+- Cloud Workers, integrations and workflows.
+- Evaluation, observability and execution proof.
+- App & Venture Studio.
+
+**App & Venture Studio is one native environment within SourceA, not the whole platform.** Keep its product and growth work first-class without making every platform journey start or end there. Individuals, developers, operators, teams, integrators and venture builders may enter through the capability that fits their work and combine capabilities as needed.
+
+Implementation, migration, integration and advisory engagements may support platform adoption, but they are optional extensions. They do not define SourceA's category, core product or primary public identity. Do not lead the platform homepage with services or contract SKUs.
+
+Preserve every existing capability and user journey while expanding the platform narrative. Do not remove the Founder, Builder, Operator and Evaluator paths, the five existing audience entry routes, live command console, proof surfaces, Kernel, Forge, App Studio or integrations as a shortcut to simpler copy. Keep product capabilities accurately labelled by actual maturity and availability.
+
+Showcased independent ventures such as MIRRA and Atelier retain their own ownership, IP, identity and commercial boundaries. Their presence in the Studio does not create an ownership, financing or traction claim for SourceA.
+
+**Canonical public positioning SSOT:** `sites/SourceA-landing/green-unified/data/sourcea-positioning-v1.json`. Keep the homepage, Platform page, product catalog, Brain/public knowledge and this policy aligned to that source. When the Founder expands or refines the scope, reconcile it additively with the existing platform and portfolio history. Do not silently discard established modules, technical surfaces or commercial paths.
+
 ## WITNESS BC — ORIGINAL VISUAL IDENTITY IS INDEPENDENT OF PRODUCT STRATEGY (2026-11-17)
 Web3 Genesis is the **product and audience** direction, **not** an instruction to redesign or recolor the Witness UI. The original Witness site (prior to PR #86) used white/slate light mode, navy dark mode, Inter typography, a hexagonal mark and an evidence/control-plane panel. These are the Witness-specific design reference. **Never replace it with BuildRelay-style neon mint/green themes, orbital hero badges, a universal startup template or another venture's brand.** Maintain working Web3 quests, Genesis and community journeys while restoring and preserving Witness's own layout/visual DNA. Machine rules: `witnessbc-site/config/VENTURE_IDENTITY.json`; Playwright brand regression checks at 320/390/1440. Any significant brand redesign requires separate, explicit Founder instruction.
 
