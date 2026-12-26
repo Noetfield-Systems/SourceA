@@ -150,6 +150,18 @@ def _write_pages_extras(staging: Path) -> None:
                 "",
                 "/sourcea/data/*",
                 "  Cache-Control: public, max-age=60",
+                "",
+                "# Truth-critical root pages must never serve stale edge cache",
+                "/audit",
+                "  Cache-Control: public, max-age=0, must-revalidate",
+                "/calculator",
+                "  Cache-Control: public, max-age=0, must-revalidate",
+                "/toolkit",
+                "  Cache-Control: public, max-age=0, must-revalidate",
+                "/llms.txt",
+                "  Cache-Control: public, max-age=0, must-revalidate",
+                "/sitemap.xml",
+                "  Cache-Control: public, max-age=0, must-revalidate",
             ]
         )
         + "\n",
