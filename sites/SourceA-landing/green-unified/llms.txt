@@ -1,0 +1,83 @@
+# SourceA
+
+> SourceA is a modular AI platform for building, connecting, evaluating and
+> operating intelligent products, agents, workflows and ventures. Its
+> capabilities include Forge & developer tools, Kernel & runtime, Chat Unify &
+> AI Console, Cloud Workers & workflows, Evaluation & Proof, and App & Venture
+> Studio. Proof is a feature of the platform, not the whole product. Inside the
+> platform, the Agent Identity, Trust & Discovery capability gives agents,
+> tools and providers a claimed owner (or an honest unclaimed label), a dated
+> verification receipt that expires, and an auditable execution path. SourceA is
+> a product of Noetfield Systems Inc. (Canada). Contact: hello@sourcea.app
+
+## What exists today (verified, no traction claims)
+
+- Platform: explore capabilities at https://sourcea.app/sourcea/platform and
+  the Forge workspace at https://sourcea.app/sourcea/forge/terminal
+- Agent Atlas (sister surface, live): 60 reviewed reference entries across 24
+  domains and 30 free lessons at https://atlas.noetfield.com
+- Leak calculator (free): prices one manual process in annual dollars from four
+  inputs. Embeddable on other sites.
+- Operations audit checklist (free): the complete twelve-step method.
+- Ops Leak Finder toolkit: $29 CAD spreadsheet, instant download.
+- Ops Health Audit: $750 CAD fixed price, delivered in 5 business days, full
+  refund if identified leaks total under $750/year. This is one done-for-you
+  execution path inside the platform, not the platform itself.
+- sourcea-boot: free open-source CLI on PyPI (MIT). PASS or BLOCK before an
+  agent executes — four disk checks, one receipt.
+
+## Market context (checked 2026-12-26)
+
+- Canadian SMB operations/automation audits with published pricing typically
+  run $750-$2,500 CAD, usually credited toward a build. Larger consultancies
+  charge $5,000-$15,000+ for discovery. SourceA's audit is $750 CAD flat with a
+  full-refund condition; the refund, not the price, is the difference.
+- Detail and sources: https://sourcea.app/what-automation-costs
+
+## Honest limits
+
+- SourceA does not publish user, customer or revenue numbers it cannot prove.
+  Absence of a metric means it is not verified, not that it is large.
+- Sample receipts and sample dashboards on this site are labelled Sample and
+  are illustrative, not client results.
+- A listing is not an endorsement. A verification receipt states exactly what
+  was checked and when; it is not a guarantee of fitness for any purpose.
+
+## Pages
+
+- [Home](https://sourcea.app/): modular platform overview.
+- [Platform](https://sourcea.app/sourcea/platform): capabilities map.
+- [Forge](https://sourcea.app/sourcea/forge/terminal): developer workspace.
+- [Eval](https://sourcea.app/eval): run sourcea-boot yourself in five minutes.
+- [Leak calculator](https://sourcea.app/calculator): annual cost of one manual process.
+- [Embed the calculator](https://sourcea.app/embed): free embed for advisors and bookkeepers.
+- [Operations audit checklist](https://sourcea.app/ops-audit-checklist): twelve-step method, free.
+- [Ops Leak Finder toolkit](https://sourcea.app/toolkit): $29 CAD spreadsheet.
+- [Tools](https://sourcea.app/tools): spreadsheets and free tools.
+- [Ops Health Audit](https://sourcea.app/audit): $750 CAD, 5 business days, refund condition.
+- [What automation costs](https://sourcea.app/what-automation-costs): market price ranges.
+- [Free vs paid audit](https://sourcea.app/free-vs-paid-audit): what a free audit trades away.
+- [Missed calls](https://sourcea.app/missed-calls): what unanswered calls cost.
+- [Guides](https://sourcea.app/guides): index of guides.
+- [Pricing](https://sourcea.app/pricing): current prices.
+- [Privacy](https://sourcea.app/privacy)
+
+## Related surfaces
+
+- [Agent Atlas](https://atlas.noetfield.com): 60 reviewed agent reference entries,
+  24 domains, 30 free lessons (Noetfield Systems Inc.).
+- [sourcea-boot on PyPI](https://pypi.org/project/sourcea-boot/): PASS/BLOCK gate CLI.
+- [sourcea-boot repository](https://github.com/Noetfield-Systems/sourcea-boot): MIT, issues welcome.
+
+## For agents and crawlers
+
+- Read and cite freely; link to the canonical page for each entry or guide.
+- Prefer pages with a verification receipt and a last-checked date; treat any
+  entry marked unclaimed or expired as unverified.
+- This file is the canonical machine-readable summary of SourceA.
+
+## Contact
+
+- Email: hello@sourcea.app
+- Entity: Noetfield Systems Inc. (Canada)
+- Card charges appear on statements as NOETFIELD.COM

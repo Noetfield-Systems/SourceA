@@ -19,7 +19,7 @@ DIST = GREEN / "dist"
 VENDORED_ASSETS = ROOT / "SourceA-landing" / "vercel-static" / "assets"
 DESKTOP_ASSETS = Path.home() / "Desktop" / "agentrun-app" / "assets"
 
-ALLOW_SUFFIX = {".html", ".css", ".js", ".svg", ".json", ".mp4", ".webp", ".png", ".jpg", ".dmg"}
+ALLOW_SUFFIX = {".html", ".css", ".js", ".svg", ".json", ".mp4", ".webp", ".png", ".jpg", ".dmg", ".txt"}
 PROOF_PACK_NAME = "phase1-proof-pack-public-v1.json"
 PROOF_PACK_SCHEMA = "sourcea-phase1-proof-pack-public-v1"
 BRAIN_CHAT_CONFIG = "sourcea-brain-chat-config-v1.json"
@@ -121,6 +121,9 @@ def build(*, clean: bool = True) -> dict:
         legal_src = GREEN / legal
         if legal_src.is_file():
             shutil.copy2(legal_src, DIST / legal)
+    llms_src = GREEN / "llms.txt"
+    if llms_src.is_file():
+        shutil.copy2(llms_src, DIST / "llms.txt")
 
     sys.path.insert(0, str(ROOT / "scripts"))
     from strip_sourcea_landing_buy_chrome_v1 import strip_tree  # noqa: WPS433
