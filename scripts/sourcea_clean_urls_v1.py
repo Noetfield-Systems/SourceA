@@ -59,6 +59,24 @@ CONTRACT_REWRITE_200: tuple[tuple[str, str], ...] = (
     ("/decision-brief", "/sourcea/decision-brief.html"),
 )
 
+# Ops Leak funnel — root pages copied to dist root by the build; 200 rewrite
+# so /audit serves audit.html without leaving the root route.
+FUNNEL_REWRITE_200: tuple[tuple[str, str], ...] = (
+    ("/audit", "/audit.html"),
+    ("/calculator", "/calculator.html"),
+    ("/toolkit", "/toolkit.html"),
+    ("/tools", "/tools.html"),
+    ("/embed", "/embed.html"),
+    ("/guides", "/guides.html"),
+    ("/ops-audit-checklist", "/ops-audit-checklist.html"),
+    ("/what-automation-costs", "/what-automation-costs.html"),
+    ("/free-vs-paid-audit", "/free-vs-paid-audit.html"),
+    ("/missed-calls", "/missed-calls.html"),
+    ("/double-data-entry", "/double-data-entry.html"),
+    ("/zapier-vs-make-vs-n8n", "/zapier-vs-make-vs-n8n.html"),
+    ("/embed/calculator", "/embed/calculator.html"),
+)
+
 # Permanent redirects — retired duplicate URLs (ORD: URL-checkable)
 REDIRECT_301: tuple[tuple[str, str], ...] = (
     ("/mvp", "/start"),
@@ -140,6 +158,9 @@ def write_redirects(dist: Path, *, html_rewrites: bool = False) -> list[str]:
                 continue
             add(f"{clean}  {file_url}  200")
 
+    for src, dest in FUNNEL_REWRITE_200:
+        add(f"{src}  {dest}  200")
+
     contract_srcs = {src for src, _ in CONTRACT_REWRITE_200}
     for src, dest in CONTRACT_REWRITE_200:
         add(f"{src}  {dest}  200")
@@ -193,7 +214,8 @@ def is_static_asset_url(path: str) -> bool:
 
 def vercel_rewrites() -> list[dict[str, str]]:
     """Vercel Hobby — extensionless HTML only; never rewrite .json/.js/.css assets."""
-    rows = [{"source": src, "destination": f"{dest}.html"} for src, dest in SHORT_ALIASES]
+    rows = [{"source": src, "destination": dest} for src, dest in FUNNEL_REWRITE_200]
+    rows += [{"source": src, "destination": f"{dest}.html"} for src, dest in SHORT_ALIASES]
     # Each path segment must be extensionless — excludes /sourcea/data/*.json truth gate
     rows.append(
         {
