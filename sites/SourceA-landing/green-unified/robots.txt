@@ -1,0 +1,27 @@
+User-agent: *
+Allow: /
+Allow: /llms.txt
+Allow: /.well-known/
+Disallow: /auth/
+Disallow: /platform/
+Disallow: /api/
+Disallow: /buy/
+Disallow: /*?ref=
+
+# Answer engines are explicitly welcome to read and cite this site.
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+Sitemap: https://sourcea.app/sitemap.xml
