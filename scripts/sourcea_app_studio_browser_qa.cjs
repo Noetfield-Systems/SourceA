@@ -65,7 +65,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       const sharePayload=await page.evaluate(()=>window.__studioShareAttempts[0]);
       if(!sharePayload||sharePayload.url!==mirraInvite)throw Error(size.name+': live MIRRA share payload was not dispatched');
       if(!(await page.locator('#studio-share-status').innerText()).includes('Shared'))throw Error(size.name+': share status was not announced');
-      if(errors.length)throw Error(size.name+': JS errors: '+JSON.stringify(errors));
+      if(errors.length)throw Error(size.name+': browser errors: '+JSON.stringify(errors));
       if(size.width<=768){
         const toggle=page.locator('.nav-toggle');
         await toggle.click();
@@ -78,6 +78,50 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       const home = await page.goto(base + '/', {waitUntil:'domcontentloaded'});
       if(home.status()!==200) throw Error(size.name+': public home HTTP '+home.status());
       await page.getByRole('heading', {name:/The next generation of apps, built for what’s next/i}).waitFor();
+      await page.waitForFunction(() => window.SourceACookieConsent?.ready === true, null, {timeout:10000});
+      if(await page.locator('#sa-cookie-banner').count()!==1) {
+        throw Error(size.name+': clean visitor did not receive the consent banner on the public homepage');
+      }
+      if(size.width===320) {
+        await page.locator('#sa-cookie-reject').click();
+        await page.waitForFunction(() =>
+          window.SourceACookieConsent?.has('analytics') === false &&
+          window.SourceACookieConsent?.has('functional') === false
+        );
+      } else {
+        await page.locator('#sa-cookie-accept-all').click();
+        try {
+          await page.waitForFunction(() =>
+            window.SourceACookieConsent?.has('analytics') === true &&
+            window.SourceACookieConsent?.has('functional') === true,
+            null,
+            {timeout:5000}
+          );
+        } catch(error) {
+          const state=await page.evaluate(()=>({
+            api:typeof window.SourceACookieConsent,
+            ready:window.SourceACookieConsent?.ready,
+            consent:window.SourceACookieConsent?.getConsent?.()||null,
+            analytics:window.SourceACookieConsent?.has('analytics'),
+            functional:window.SourceACookieConsent?.has('functional'),
+            acceptButton:document.querySelector('#sa-cookie-accept-all')?.outerHTML||null,
+            banner:document.querySelector('#sa-cookie-banner')?.outerHTML?.slice(0,1400)||null,
+            stored:localStorage.getItem('sourcea-cookie-consent-v1'),
+            classes:document.body.className
+          }));
+          throw Error(size.name+': Accept All did not update consent state; state='+JSON.stringify(state)+'; cause='+error.message);
+        }
+      }
+      const consentState=await page.evaluate(()=>({
+        banner:!!document.querySelector('#sa-cookie-banner'),
+        necessary:window.SourceACookieConsent?.has('necessary')||false,
+        analytics:window.SourceACookieConsent?.has('analytics')||false,
+        functional:window.SourceACookieConsent?.has('functional')||false,
+        stored:JSON.parse(localStorage.getItem('sourcea-cookie-consent-v1')||'null')
+      }));
+      if(consentState.banner || !consentState.necessary || !consentState.stored) {
+        throw Error(size.name+': homepage cookie consent did not persist correctly '+JSON.stringify(consentState));
+      }
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
       if(await page.locator('#sa-biz-command.sa-fleet').count()!==1) throw Error(size.name+': live SourceA fleet command console is missing');
