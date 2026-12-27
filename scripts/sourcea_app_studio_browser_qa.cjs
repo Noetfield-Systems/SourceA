@@ -117,6 +117,13 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
         if(await page.locator('.sa-root-lane .sa-root-lane-num').filter({hasText:role}).count()!==1) throw Error(size.name+': original '+role+' route is missing');
       }
       if(await page.locator('.sa-segment-card').count()!==5) throw Error(size.name+': five audience entry paths are required');
+      if(await page.locator('#start-here .sa-entry-path').count()!==3) throw Error(size.name+': free tools / learn & build / scoped delivery paths missing');
+      for(const href of ['/calculator','/tools','/guides','/learn','/eval','/sourcea/forge/terminal','/start','/sourcea/offer','/audit']) {
+        if(await page.locator('#start-here a[href="'+href+'"]').count()!==1) throw Error(size.name+': direct entry path missing: '+href);
+      }
+      const entryOverflow=await page.locator('#start-here').evaluate(el=>el.scrollWidth-el.clientWidth);
+      if(entryOverflow>2) throw Error(size.name+': new entry paths overflow '+entryOverflow);
+
       if(await page.locator('.sa-buyer1-trust [data-trust-receipts-lifetime]').count()===0) throw Error(size.name+': live trust / receipt strip is missing');
       if(await page.locator('#sa-phase0-proof-bar [data-phase0-verdict]').count()===0) throw Error(size.name+': sample verification receipt is missing');
       if(await page.locator('a[href="/sourcea/kernel/"]').count()===0) throw Error(size.name+': Kernel entrypoint is missing');

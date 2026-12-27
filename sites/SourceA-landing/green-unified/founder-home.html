@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>SourceA — Next-Generation AI Apps, Ventures &amp; Execution</title>
-  <meta name="description" content="SourceA is an AI-native app and venture studio building intelligent consumer experiences, social products and verifiable execution systems. Explore live apps and build with us." />
+  <title>SourceA — Build, Connect, Evaluate &amp; Operate AI</title>
+  <meta name="description" content="SourceA is a modular AI platform: build applications, connect models and systems, evaluate execution, operate workflows and launch ventures. Explore free tools and real platform capabilities." />
   <meta name="theme-color" content="#044441" />
   <meta property="og:title" content="SourceA — The Source of What’s Next" />
-  <meta property="og:description" content="Intelligent apps, ventures and growth systems. Build remarkable products. Engineer their growth. Prove what works." />
+  <meta property="og:description" content="One connected AI platform: build, connect, evaluate, operate and grow intelligent products and workflows." />
   <meta property="og:image" content="https://sourcea.app/assets/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -47,6 +47,20 @@
     .sa-agent-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
     .sa-agent-card { display: block; padding: 1.25rem; border-radius: 14px; text-decoration: none; }
     .sa-agent-card strong { display: block; margin-bottom: .35rem; }
+
+    /* Scoped entry cards extend the approved visual system; existing hero and console unchanged. */
+    .sa-start-here .ar-section-head { max-width: 48rem; }
+    .sa-entry-paths { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin-top:1.75rem; }
+    .sa-entry-path { display:flex; flex-direction:column; min-width:0; padding:clamp(1.1rem,2.4vw,1.8rem); border:1px solid rgba(4,68,65,.14); border-radius:22px; background:linear-gradient(150deg,#fff 0%,#f5faf6 100%); box-shadow:0 14px 38px rgba(4,68,65,.07); text-align:left; }
+    .sa-entry-badge { color:#044441;font-family:var(--ar-font-mono,monospace);font-size:.72rem;font-weight:700;letter-spacing:.08em; }
+    .sa-entry-path h3 { margin:.8rem 0 .45rem; font-size:clamp(1.1rem,1.7vw,1.45rem);line-height:1.2; color:#044441; }
+    .sa-entry-path p { color:#395b58; font-size:.9rem;line-height:1.55;margin:0 0 1rem; }
+    .sa-entry-links { display:flex; flex-wrap:wrap; gap:.65rem 1rem; align-items:center; margin-top:auto; }
+    .sa-entry-links .ar-btn { flex-basis:100%; justify-content:center; }
+    .sa-entry-links a:not(.ar-btn) { color:#044441; text-decoration:underline; text-underline-offset:3px;font-size:.82rem;font-weight:600; }
+    .sa-entry-links a:focus-visible { outline:3px solid #044441; outline-offset:4px; }
+    @media (max-width:900px) { .sa-entry-paths{grid-template-columns:1fr;}.sa-entry-path{padding:1.25rem;} }
+    @media (prefers-reduced-motion:no-preference) { .sa-entry-path{transition:transform .24s ease,box-shadow .24s ease;}.sa-entry-path:hover{transform:translateY(-3px);box-shadow:0 18px 46px rgba(4,68,65,.11);} }
   </style>
 </head>
 <body class="ar-body sa-v2 sa-agentic sa-root-home sa-has-orchestrator" data-sa-page="founder-home">
@@ -95,18 +109,18 @@
       <div class="sa-hero-grid sa-hero-grid-stable">
         <div class="ar-hero-ref-copy">
           <p class="sa-root-global-pill"><span class="sa-globe-dot" aria-hidden="true"></span> Building what comes next · globally</p>
-          <p class="sa-category-tag" data-sa-positioning="category">AI-native app &amp; venture studio · verified execution</p>
+          <p class="sa-category-tag" data-sa-positioning="category">Modular AI platform · build · connect · operate</p>
           <h1>
-            <span data-sa-positioning="h1-line1">The next generation of apps,</span>
-            <span class="ar-hero-accent" data-sa-positioning="h1-accent">built for what’s next.</span>
+            <span data-sa-positioning="h1-line1">One connected platform to</span>
+            <span class="ar-hero-accent" data-sa-positioning="h1-accent">build, run and grow what’s next.</span>
           </h1>
-          <p class="ar-hero-lead" data-sa-positioning="lead">We build intelligent consumer experiences, community products and the systems that help them grow. Explore what is already live — or bring your own idea.</p>
+          <p class="ar-hero-lead" data-sa-positioning="lead">SourceA brings together AI tools, agents, workflows, workspaces, evaluation and verifiable execution in one extensible platform. Use the capabilities you need, connect your own systems, and build products or ventures on top.</p>
           <div class="ar-hero-actions sa-hero-cta-row">
-            <a class="ar-btn ar-btn-primary sa-btn-glow" data-sa-primary-cta href="/apps">Explore App Studio<span class="ar-btn-arrow">→</span></a>
-            <a class="ar-btn ar-btn-ghost" data-sa-secondary-cta href="/sourcea/forge/terminal">Try Forge<span class="ar-btn-arrow ar-btn-arrow-dark">→</span></a>
+            <a class="ar-btn ar-btn-primary sa-btn-glow" data-sa-primary-cta href="/sourcea/platform">Explore the Platform<span class="ar-btn-arrow">→</span></a>
+            <a class="ar-btn ar-btn-ghost" data-sa-secondary-cta href="/sourcea/forge/terminal">Open Forge<span class="ar-btn-arrow ar-btn-arrow-dark">→</span></a>
           </div>
           <aside class="sa-taxonomy-box" data-sa-taxonomy>
-            <p><strong>SourceA</strong> is the studio and execution platform. Forge powers the build. Ideas become products, products earn users, and real work leaves receipts.</p>
+            <p><strong>SourceA</strong> is a modular AI platform, not a single-purpose studio or services firm. Forge, Kernel, Chat Unify, AI Console, Cloud Workers, evaluation and App &amp; Venture Studio are connected capabilities you can use independently or together.</p>
           </aside>
         </div>
         <div class="ar-hero-ref-visual ar-visible">
@@ -148,8 +162,8 @@
           </ul>
           <p class="sa-receipt-ticker">
             <span class="sa-receipt-ticker-dot" aria-hidden="true"></span>
-            <strong>Every job</strong>
-            <span>ends with a receipt you can verify</span>
+            <strong data-trust-receipts-lifetime>—</strong>
+            <span>recorded governance receipts · not customer count</span>
           </p>
         </div>
       </div>
@@ -163,8 +177,8 @@
           </article>
           <article class="sa-trust-stat">
             <span class="sa-trust-stat-label">Quality check</span>
-            <strong class="sa-trust-stat-value sa-trust-gov" data-trust-governance>PASS</strong>
-            <span class="sa-trust-stat-hint">Checked before delivery</span>
+            <strong class="sa-trust-stat-value sa-trust-gov" data-trust-governance>—</strong>
+            <span class="sa-trust-stat-hint">Recorded governance receipts: <span data-trust-receipts-lifetime>—</span> · not customer count</span>
           </article>
           <article class="sa-trust-stat">
             <span class="sa-trust-stat-label">Open source</span>
@@ -187,18 +201,18 @@
           <div class="sa-trust-bar sa-trust-bar-page sa-public-demo" id="sa-phase0-proof-bar">
             <article class="sa-trust-stat">
               <span class="sa-trust-stat-label">Sample job</span>
-              <strong class="sa-trust-stat-value sa-public-stat">Sample</strong>
+              <strong class="sa-trust-stat-value sa-public-stat" data-phase0-pack-id>Sample</strong>
               <span class="sa-trust-stat-hint">Illustrative sample</span>
             </article>
             <article class="sa-trust-stat">
               <span class="sa-trust-stat-label">Result</span>
-              <strong class="sa-trust-stat-value sa-trust-gov sa-public-stat">PASS · sample</strong>
-              <span class="sa-trust-stat-hint">Quality score — sample</span>
+              <strong class="sa-trust-stat-value sa-trust-gov sa-public-stat" data-phase0-verdict>—</strong>
+              <span class="sa-trust-stat-hint">Quality score <span data-phase0-score>—</span> · sample</span>
             </article>
             <article class="sa-trust-stat">
               <span class="sa-trust-stat-label">Project type</span>
-              <strong class="sa-trust-stat-value sa-public-stat">Example</strong>
-              <span class="sa-trust-stat-hint">Run it yourself: pip install sourcea-boot</span>
+              <strong class="sa-trust-stat-value sa-public-stat" data-phase0-blueprint>Example</strong>
+              <span class="sa-trust-stat-hint"><span data-phase0-status data-phase0-queue>Run it yourself</span> · illustrative</span>
             </article>
           </div>
           <div class="ar-hero-actions" style="margin-top:1.25rem">
@@ -209,13 +223,74 @@
         </div>
       </section>
 
+    <section class="ar-section sa-start-here ar-reveal" id="start-here" aria-labelledby="start-here-title">
+  <div class="ar-container">
+    <div class="ar-section-head">
+      <p class="ar-kicker">Start here · no commitment</p>
+      <h2 id="start-here-title">Explore, learn, <span class="ar-hero-accent">then build.</span></h2>
+      <p class="ar-section-copy">Choose a practical entry point. Use the free tools first, work in the platform, or bring a clearly scoped project when you are ready.</p>
+    </div>
+    <div class="sa-entry-paths">
+      <article class="sa-entry-path"><span class="sa-entry-badge">01 · FREE TOOLS</span><h3>Find what is worth improving.</h3><p>Estimate the cost of a manual process, explore useful calculators and practical automation guides.</p><div class="sa-entry-links"><a class="ar-btn ar-btn-primary" href="/calculator">Try the calculator →</a><a href="/tools">Free tools</a><a href="/guides">Learning guides</a></div></article>
+      <article class="sa-entry-path"><span class="sa-entry-badge">02 · LEARN &amp; BUILD</span><h3>Turn ideas into inspectable work.</h3><p>Try Forge, explore the learning path and run evaluations before committing to a build.</p><div class="sa-entry-links"><a class="ar-btn ar-btn-primary" href="/sourcea/forge/terminal">Open Forge →</a><a href="/learn">Learn by doing</a><a href="/eval">Explore evaluation</a></div></article>
+      <article class="sa-entry-path"><span class="sa-entry-badge">03 · SCOPED DELIVERY</span><h3>Get help with a real project.</h3><p>Bring your brief, explore the existing packages, or commission a clearly scoped operations audit. Paid offers are optional.</p><div class="sa-entry-links"><a class="ar-btn ar-btn-primary" href="/start">Submit a build brief →</a><a href="/sourcea/offer">Delivery offers</a><a href="/audit">Ops Health Audit</a></div></article>
+    </div>
+  </div>
+</section>
+    <section class="ar-section ar-section-muted ar-reveal" id="platform-capabilities" aria-labelledby="sourcea-platform-capabilities-title">
+      <div class="ar-container">
+        <div class="ar-section-head ar-section-head-center">
+          <p class="ar-kicker">Inside SourceA</p>
+          <h2 id="sourcea-platform-capabilities-title">One platform. <span class="ar-hero-accent">Multiple ways to build and operate.</span></h2>
+          <p class="ar-section-copy">Choose a capability, combine several, or connect SourceA to the systems you already use. The platform is larger than any single workspace or venture.</p>
+        </div>
+        <div class="sa-root-lanes">
+          <article class="sa-root-lane">
+            <p class="sa-root-lane-num">01 · Build</p>
+            <h3>Forge &amp; developer tools</h3>
+            <p>Shape ideas into scoped work, applications and reusable workflows.</p>
+            <a href="/sourcea/forge/terminal">Open Forge →</a>
+          </article>
+          <article class="sa-root-lane">
+            <p class="sa-root-lane-num">02 · Core</p>
+            <h3>Kernel &amp; runtime</h3>
+            <p>Use shared execution, context, APIs and runtime capabilities as the foundation.</p>
+            <a href="/sourcea/kernel/">Explore Kernel →</a>
+          </article>
+          <article class="sa-root-lane">
+            <p class="sa-root-lane-num">03 · Workspaces</p>
+            <h3>Chat Unify &amp; AI Console</h3>
+            <p>Work across AI sessions, independent advisors, decisions and review records.</p>
+            <a href="/unify/">Explore Chat Unify →</a>
+          </article>
+          <article class="sa-root-lane">
+            <p class="sa-root-lane-num">04 · Automate</p>
+            <h3>Cloud Workers &amp; workflows</h3>
+            <p>Connect tools, schedule background work and compose operational loops.</p>
+            <a href="/sourcea/loops/">Explore workflows →</a>
+          </article>
+          <article class="sa-root-lane">
+            <p class="sa-root-lane-num">05 · Evaluate</p>
+            <h3>Evaluation &amp; proof</h3>
+            <p>Test behaviour, inspect execution and work from evidence rather than claims.</p>
+            <a href="/eval">Run an evaluation →</a>
+          </article>
+          <article class="sa-root-lane">
+            <p class="sa-root-lane-num">06 · Create</p>
+            <h3>App &amp; Venture Studio</h3>
+            <p>Build and launch applications and ventures on top of the wider SourceA platform.</p>
+            <a href="/apps">Explore the Studio →</a>
+          </article>
+        </div>
+      </div>
+    </section>
       <a class="sa-scroll-cue" href="#who-are-you"><span class="sa-scroll-cue-dot"></span> Pick your lane</a>
   </div>
 
     <section class="sa-app-studio-teaser ar-section" id="next-generation-apps" aria-labelledby="sa-nextgen-title"><div class="ar-container">
     <div class="sa-studio-teaser-head"><div><p class="ar-kicker">The source of what's next</p>
       <h2 id="sa-nextgen-title">From the first spark to <span class="ar-hero-accent">the next breakout app.</span></h2>
-      <p>SourceA combines consumer product thinking, AI-native execution and distribution design. Ship something valuable, help people discover it and learn from what they actually do.</p></div>
+      <p>App &amp; Venture Studio brings together consumer product thinking, AI-native execution and distribution design within the wider SourceA platform. Explore products, build and learn from real user behaviour.</p></div>
       <a class="sa-studio-teaser-link" href="/apps">Explore the App Studio <span aria-hidden="true">↗</span></a></div>
     <div class="sa-studio-teaser-grid">
       <a id="mirra" data-sa-event="home_mirra_open" class="sa-studio-teaser-card sa-studio-mirra" href="https://mirra-psychology.vercel.app/" target="_blank" rel="noopener noreferrer"><span class="sa-teaser-type">01 / PSYCHOLOGY &amp; SELF-DISCOVERY</span><strong>MIRRA <span aria-hidden="true">↗</span></strong><span>Personality, reflection and meaningful connection.</span><small>INDEPENDENT FOUNDER PROJECT · PUBLIC PREVIEW</small></a>
@@ -462,7 +537,7 @@
   <div class="ar-container sa-footer-grid">
     <div class="sa-footer-brand">
       <strong class="sa-footer-logo">Source<span>A</span></strong>
-      <p>AI-native apps and ventures — powered by verified execution.</p>
+      <p>Modular AI platform · build, connect, evaluate and operate.</p>
     </div>
     <nav class="sa-footer-col">
       <h4>Start</h4>
