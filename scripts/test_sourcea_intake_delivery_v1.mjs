@@ -37,5 +37,41 @@ try {
   assert.equal(response.status,503,name+" must handle provider network exceptions");assertions++;
   globalThis.fetch=savedFetch;
  }
+ // Pages static files and similarly prefixed paths must not hit any upstream.
+ const assets=[
+  "/unify/api-station-tab.css","/unify/api-station-tab.js",
+  "/unify-demo/api-station-tab.css","/unify-demo/api-station-tab.js",
+  "/api/chat-unify-cloud/v10/health","/api/chat-unify-demo-cloud/v1-static.js"
+ ];
+ const env={CHAT_UNIFY_UPSTREAM_URL:"https://offline.synthetic.invalid"};
+ let upstreamCalls=0;
+ globalThis.fetch=async()=>{upstreamCalls++;throw Error("static route must not fetch upstream");};
+ for(const path of assets) {
+  let nextCalls=0;
+  const result=await pages.onRequest({request:new Request("https://sourcea.app"+path+"?v=1.0.0"),env,
+    next:async()=>{nextCalls++;return new Response("static-bytes");}});
+  assert.equal(result.status,200);assert.equal(await result.text(),"static-bytes");assert.equal(nextCalls,1);assertions+=3;
+ }
+ assert.equal(upstreamCalls,0);assertions++;
+ // Preserve the four real API namespaces, health endpoint and query/body behavior.
+ globalThis.fetch=async(endpoint,init)=>{upstreamCalls++;assert.equal(endpoint,"https://offline.synthetic.invalid/health?probe=1");
+  assert.equal(init.method,"GET");return new Response("mock-upstream",{status:202});};
+ for(const prefix of ["/unify/api","/unify-demo/api","/api/chat-unify-cloud/v1","/api/chat-unify-demo-cloud/v1"]){
+  for (const suffix of ["","/health"]) {
+   const result=await pages.onRequest({request:new Request("https://sourcea.app"+prefix+suffix+"?probe=1"),env,
+      next:async()=>{throw Error("real API must not fall through to static");}});
+   assert.equal(result.status,202);assert.equal(await result.text(),"mock-upstream");assertions+=4;
+  }
+  const preflight=await pages.onRequest({request:new Request("https://sourcea.app"+prefix+"/health",{method:"OPTIONS"}),env,
+     next:async()=>{throw Error("real API preflight must not fall through");}});
+  assert.equal(preflight.status,204);assertions++;
+ }
+ assert.equal(upstreamCalls,8);assertions++;
+ globalThis.fetch=async(endpoint,init)=>{assert.equal(endpoint,"https://offline.synthetic.invalid/api/message?mode=test");
+  assert.equal(init.method,"POST");assert.equal(new TextDecoder().decode(init.body),'{"q":"synthetic"}');
+  return new Response("mocked-only");};
+ const postResult=await pages.onRequest({request:new Request("https://sourcea.app/unify/api/message?mode=test",{method:"POST",body:'{"q":"synthetic"}'}),env,
+    next:async()=>{throw Error("real API must not fall through");}});
+ assert.equal(await postResult.text(),"mocked-only");assertions+=4;
 }finally{globalThis.fetch=savedFetch;}
 console.log("SOURCEA_INTAKE_TRUTH_QA_PASS "+JSON.stringify({cases:posts.length,assertions}));

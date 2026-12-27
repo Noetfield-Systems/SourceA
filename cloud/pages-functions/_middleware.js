@@ -168,24 +168,21 @@ async function proxyChatUnify(request, env, apiPrefix) {
   return new Response(resp.body, { status: resp.status, headers });
 }
 
+// Match an API path segment, not the raw prefix. Static files such as
+// /unify/api-station-tab.css and .js must remain in Pages, never proxy upstream.
+const pathWithin = (path, prefix) => path === prefix || path.startsWith(prefix + "/");
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
-  if (url.pathname.startsWith("/api/chat-unify-cloud/v1") || url.pathname.startsWith("/api/chat-unify-demo-cloud/v1")) {
+  const unifyApiPrefix = [
+    "/api/chat-unify-cloud/v1", "/api/chat-unify-demo-cloud/v1",
+    "/unify/api", "/unify-demo/api",
+  ].find(prefix => pathWithin(url.pathname, prefix));
+  if (unifyApiPrefix) {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors(request) });
     }
-    const prefix = url.pathname.startsWith("/api/chat-unify-demo-cloud/v1")
-      ? "/api/chat-unify-demo-cloud/v1"
-      : "/api/chat-unify-cloud/v1";
-    return proxyChatUnify(request, env, prefix);
-  }
-  if (url.pathname.startsWith("/unify/api") || url.pathname.startsWith("/unify-demo/api")) {
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: cors(request) });
-    }
-    const prefix = url.pathname.startsWith("/unify-demo/api") ? "/unify-demo/api" : "/unify/api";
-    return proxyChatUnify(request, env, prefix);
+    return proxyChatUnify(request, env, unifyApiPrefix);
   }
   if (url.pathname === BRAIN_CHAT_PATH) {
     if (request.method === "OPTIONS") {
