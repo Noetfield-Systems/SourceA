@@ -63,6 +63,8 @@ jobs:
           set -euo pipefail
           DIST=SourceA-landing/green-unified/dist
           test -s "$DIST/index.html"
+          test -s "$DIST/assets/og-image.png"
+          cmp "$DIST/assets/og-image.png" SourceA-landing/green-unified/assets/og-image.png
           test -s "$DIST/sourcea/app-studio.html"
           test -s "$DIST/sourcea/app-studio.css"
           grep -q 'One connected platform to' "$DIST/index.html"

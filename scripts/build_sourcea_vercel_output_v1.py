@@ -74,6 +74,12 @@ def _sync_assets(dest_assets: Path) -> None:
         if not f.is_file():
             raise SystemExit(f"FAIL: missing asset {f}")
         shutil.copy2(f, dest_assets / name)
+    # The homepage declares /assets/og-image.png. Keep the reviewed original
+    # social preview at the public root when the build recreates dist.
+    og = GREEN / "assets" / "og-image.png"
+    if not og.is_file():
+        raise SystemExit(f"FAIL: missing SourceA social preview {og}")
+    shutil.copy2(og, dest_assets / "og-image.png")
 
 
 def build(*, clean: bool = True) -> dict:
