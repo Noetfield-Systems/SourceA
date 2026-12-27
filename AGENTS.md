@@ -193,3 +193,6 @@ When the proposed fix is more budget, more time, more permission or a relaxed li
 Where the foundation is silent, ask rather than guess — but ask once, plainly, and only when the decision is genuinely his.
 
 <!-- END FOUNDER FOUNDATION v1 -->
+
+## Ecosystem Atlas navigation
+Consult the private [Noetfield ECOSYSTEM-ATLAS](https://github.com/Noetfield-Systems/ECOSYSTEM-ATLAS) for cross-system topology, data authorities and integration relationships. It is a navigation projection only; this repository's local SSOT, source and Founder-approved policy remain authoritative. See docs/atlas/ECOSYSTEM-ATLAS-ROUTE.md.
