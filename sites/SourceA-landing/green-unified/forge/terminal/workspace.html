@@ -6,9 +6,9 @@
   <title>Workspace · Forge Terminal · SourceA</title>
   <meta name="description" content="Your Forge Terminal workspace — living chat with prompt forge, quality gates, and governed agent execution." />
   <meta name="robots" content="noindex" />
-  <meta name="sourcea-platform-workspace-version" content="1.5.0" />
+  <meta name="sourcea-platform-workspace-version" content="1.6.0" />
   <meta name="sourcea-auth-tier" content="2" />
-  <script src="/sourcea/sourcea-platform-session-v1.js?v=1.5.0"></script>
+  <script src="/sourcea/sourcea-platform-session-v1.js?v=1.6.0"></script>
   <script>SourceAPlatformSession.bootTier2HeadGuard("workspace");</script>
   <link rel="preconnect" href="https://sourcea-brain-chat-v1.sina-kazemnezhad-ca.workers.dev" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
@@ -41,7 +41,7 @@
       <strong id="sa-ws-project-title">Your project</strong>
       <div class="sa-ws-org" id="sa-ws-org">—</div>
       <div class="sa-ws-goal" id="sa-ws-goal-text">—</div>
-      <span class="sa-ws-status-pill is-pending" id="sa-ws-provision-pill">Provisioning…</span>
+      <span class="sa-ws-status-pill is-pending" id="sa-ws-provision-pill">Verifying account…</span>
       <div class="sa-ws-path" id="sa-ws-path" hidden></div>
       <p class="sa-po-status" id="sa-ws-provision-status" style="margin-top:0.65rem">—</p>
     </div>
@@ -51,7 +51,7 @@
       <li>Prompt forge on every send</li>
       <li>Founder-language replies — not raw JSON</li>
       <li>Quality gates + disk receipts (Mac)</li>
-      <li>Cloud dispatch when you ship</li>
+      <li>Governed dispatch after an owner permit and independent receipt</li>
     </ul>
 
     <h2>Try asking</h2>
@@ -76,24 +76,32 @@
 
     <div class="sa-ws-thread" id="sa-ws-thread" role="log" aria-live="polite">
       <p class="sa-ws-bubble system" id="sa-ws-placeholder">
-        Your workspace is ready — paste a goal below. Prompt forge shapes every message with your project context before the model replies.
+        Your browser workspace opens after account verification. Advisory chat and governed execution have different permissions.
       </p>
     </div>
+
+    <section class="sa-po-next-box" aria-label="Secure credential access">
+      <strong>Secure Access · challenge not commissioned</strong>
+      <p>Never paste credentials into the conversation. Review credentials in the existing broker separately. Only a verified project-scoped challenge and opaque credential receipt can resume a blocked action; this browser cannot mint either.</p>
+      <a class="ar-btn ar-btn-ghost ar-btn-sm" href="https://mcp.noetfield.com/launch#secure-access-review" target="_blank" rel="noopener noreferrer">Open secure access review ↗</a>
+      <p role="status">No credential granted. No automatic execution.</p>
+    </section>
 
     <div class="sa-ws-composer" id="sa-ws-composer">
       <label for="sa-ws-input">Your goal</label>
       <textarea id="sa-ws-input" rows="4" placeholder="Example: Ship governed agent ops for our agency — I need receipts clients can trust before renewal season…"></textarea>
+      <label class="sa-po-field-hint"><input type="checkbox" id="sa-ws-advisory-consent" /> Allow sending the typed message and conversation to the configured advisory model. Do not include passwords, keys or sensitive data.</label>
       <div class="sa-ws-actions">
         <button type="button" class="ar-btn ar-btn-primary ar-btn-sm" id="sa-ws-send">Send →</button>
-        <span class="sa-ws-hint">Enter to send · Shift+Enter newline · signed-in workspace context</span>
+        <span class="sa-ws-hint">Enter to send · Shift+Enter newline · project identity stays local</span>
       </div>
     </div>
   </div>
 </div>
 
-<script src="/sourcea/sourcea-platform-session-v1.js?v=1.5.0"></script>
-<script src="/sourcea/sourcea-platform-auth-v1.js?v=1.5.0"></script>
-<script src="/sourcea/sourcea-platform-workspace-v1.js?v=1.5.0" defer></script>
+<script src="/sourcea/sourcea-platform-session-v1.js?v=1.6.0"></script>
+<script src="/sourcea/sourcea-platform-auth-v1.js?v=1.6.0"></script>
+<script src="/sourcea/sourcea-platform-workspace-v1.js?v=1.6.0" defer></script>
 <script>
 document.addEventListener("DOMContentLoaded", async function () {
   const S = window.SourceAPlatformSession;

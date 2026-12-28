@@ -4,7 +4,7 @@
 (function (global) {
   "use strict";
 
-  const VERSION = "1.5.0";
+  const VERSION = "1.6.0";
   const PRODUCT = "forge_terminal";
   const CONFIG_URL = "/sourcea/data/sourcea-brain-chat-config-v1.json";
   const DEFAULT_API =
@@ -99,31 +99,24 @@
     return el;
   }
 
+  // This is an advisory provider, not the private execution or credential
+  // broker. Do not serialize account identity, workspace path, project data,
+  // credential metadata or token into its input. Only explicitly typed text.
   function forgeMission(text) {
-    const raw = (text || "").trim();
+    const raw = String(text || "").trim();
     const goal = raw.split(/[.!?\n]/)[0].trim() || raw;
-    const s = session || {};
-    const ctx = [];
-    if (s.project_name) ctx.push("PROJECT: " + s.project_name);
-    if (s.org) ctx.push("ORG: " + s.org);
-    if (s.goal) ctx.push("SHIPPING: " + s.goal);
-    if (s.workspace_path) ctx.push("WORKSPACE_PATH: " + s.workspace_path);
-    if (s.email) ctx.push("FOUNDER: " + s.name + " <" + s.email + ">");
     return [
       "GOAL: " + goal.slice(0, 280),
-      ctx.length ? "WORKSPACE CONTEXT:\n" + ctx.join("\n") : "",
-      "CONTEXT: Signed-in Forge Terminal workspace on sourcea.app — governed agent execution with receipts.",
-      "VERIFY: Reply in plain English with four short sections:",
-      "  1) Bottom line",
-      "  2) What this means for their business",
-      "  3) Blockers or risks",
-      "  4) Suggested next step (Mac Forge IDE when disk receipts needed)",
+      "CONTEXT: SourceA Forge Terminal advisory; do not request credentials, and do not claim actual dispatch.",
+      "VERIFY: Explain the approach, blockers and next governed action. Execution requires an independent permit and receipt.",
       "",
-      "Founder input:",
+      "User-approved message:",
       raw.slice(0, 1200),
-    ]
-      .filter(Boolean)
-      .join("\n");
+    ].join("\n");
+  }
+
+  function likelyCredential(text) {
+    return /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:authorization\s*:\s*bearer|password|passwd|client[_ -]?secret|api[_ -]?key|access[_ -]?token|refresh[_ -]?token)\s*[:=]\s*\S{4,}|\b(?:gh[pousr]_|github_pat_|sk-(?:proj-)?)[A-Za-z0-9_-]{12,}/i.test(text);
   }
 
   function setLive(text, on) {
@@ -143,6 +136,8 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: ctrl.signal,
+      credentials: "omit",
+      redirect: "error",
     })
       .then(function (res) {
         clearTimeout(timer);
@@ -163,17 +158,20 @@
       if (!groups[g]) groups[g] = [];
       groups[g].push(m);
     });
-    let html = "";
+    sel.replaceChildren();
     Object.keys(groups).forEach(function (g) {
-      html += '<optgroup label="' + g.replace(/"/g, "") + '">';
+      const group = document.createElement("optgroup");
+      group.label = String(g);
       groups[g].forEach(function (m) {
         const id = m.id || m.api_model;
-        const label = (m.label || id) + (m.cost || m.cost_band ? " · " + (m.cost || m.cost_band) : "");
-        html += '<option value="' + id.replace(/"/g, "") + '">' + label.replace(/</g, "") + "</option>";
+        if (typeof id !== "string" || !/^[a-z0-9._:/-]{1,120}$/i.test(id)) return;
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = String(m.label || id);
+        group.appendChild(option);
       });
-      html += "</optgroup>";
+      if (group.childNodes.length) sel.appendChild(group);
     });
-    sel.innerHTML = html;
     const saved = localStorage.getItem(MODEL_KEY);
     const pick = saved || defaultModel || selectedModel;
     if (Array.from(sel.options).some(function (o) { return o.value === pick; })) {
@@ -184,34 +182,30 @@
 
   async function loadChatConfig() {
     try {
-      const res = await fetch(CONFIG_URL);
+      const res = await fetch(CONFIG_URL, { cache: "no-store" });
       if (res.ok) {
         const row = await res.json();
-        if (row.api_worker_url) apiUrl = row.api_worker_url;
+        // Only the exact existing advisory owner endpoint may receive data.
+        if (row.api_worker_url && row.api_worker_url !== DEFAULT_API) {
+          apiUrl = null;
+          throw new Error("Advisory endpoint changed");
+        }
       }
+      const models = await fetch(MODELS_PUBLIC_URL).then(function (r) { return r.json(); });
+      const rows = (models.models || []).filter(function (m) {
+        return m.provider === "openrouter" || String(m.api_model || m.id || "").includes("/");
+      }).map(function (m) {
+        return { id: m.api_model || m.id, label: m.label, group: m.group };
+      });
+      if (rows.length) applyModels(rows, models.default_model);
+      setLive("Advisory only · consent required · runner not connected", false);
     } catch (_) {
-      /* default */
-    }
-    try {
-      const st = await fetchJson(apiUrl, { action: "status", product: PRODUCT }, STATUS_TIMEOUT_MS);
-      if (st.models && st.models.length) {
-        applyModels(st.models, st.default_model || st.model);
-      } else {
-        const pub = await fetch(MODELS_PUBLIC_URL).then(function (r) { return r.json(); });
-        const orOnly = (pub.models || []).filter(function (m) {
-          return m.provider === "openrouter" || String(m.api_model || m.id || "").includes("/");
-        }).map(function (m) {
-          return { id: m.api_model || m.id, label: m.label, group: m.group, cost: m.cost_band };
-        });
-        if (orOnly.length) applyModels(orOnly, pub.default_model);
-      }
-      setLive(isAiReady(st) ? "Live · prompt forge on send" : "Offline — book a walkthrough", isAiReady(st));
-    } catch (_) {
-      setLive("Offline — book a walkthrough", false);
+      setLive(apiUrl ? "Advisory status unverified" : "Advisory endpoint needs review", false);
     }
   }
 
   async function sendChat(forged) {
+    if (apiUrl !== DEFAULT_API) throw new Error("Advisory endpoint needs review");
     const model = ($("sa-ws-model") && $("sa-ws-model").value) || selectedModel;
     const row = await fetchJson(
       apiUrl,
@@ -227,25 +221,48 @@
     const input = $("sa-ws-input");
     const text = ((input && input.value) || "").trim();
     if (!text) return;
+    const consent = $("sa-ws-advisory-consent");
+    if (!consent || !consent.checked) {
+      setLive("Review and approve advisory data sharing before sending.", false);
+      return;
+    }
+    if (likelyCredential(text)) {
+      input.value = "";
+      setLive("Possible credential removed from composer. Use Secure Access, not chat.", false);
+      return;
+    }
     busy = true;
     $("sa-ws-send") && ($("sa-ws-send").disabled = true);
+    // Verify the same current account before any external advisory action
+    // and never transfer the Supabase user JWT to the model provider.
+    const S = global.SourceAPlatformSession;
+    const verified = await global.SourceAPlatformAuth.hydratePlatformSession();
+    if (!S.isSignedIn(verified) || !session || verified.supabase_user_id !== session.supabase_user_id ||
+        !consent.checked || apiUrl !== DEFAULT_API) {
+      history = [];
+      setLive("Session, consent or advisory endpoint must be verified again.", false);
+      busy = false;
+      $("sa-ws-send") && ($("sa-ws-send").disabled = false);
+      return;
+    }
     appendBubble("user", "", text);
     history.push({ role: "user", content: text });
     const typing = appendBubble("typing", "", "Thinking…");
-    setLive("Prompt forge → model…", true);
+    setLive("Sending approved advisory message…", true);
     try {
       const reply = await sendChat(forgeMission(text));
       if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
+      if (likelyCredential(reply)) throw new Error("Sensitive advisory response");
       history.push({ role: "assistant", content: reply });
       appendBubble("assistant", renderSections(reply), reply);
-      setLive("Live · prompt forge on send", true);
+      setLive("Advisory reply received · no execution receipt", true);
       if (input) {
         input.value = "";
         input.focus();
       }
     } catch (e) {
       if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
-      appendBubble("assistant", "", String(e.message || e));
+      appendBubble("assistant", "", "Advisory request failed. No execution was authorized.");
       setLive("Send failed", false);
     } finally {
       busy = false;
@@ -282,38 +299,15 @@
   }
 
   async function provision(s) {
-    const S = global.SourceAPlatformSession;
+    // A verified web account is not a paired native host. No implicit
+    // loopback request, disk action, credential or execution admission.
     const statusEl = $("sa-ws-provision-status");
-    if (s.workspace_path && s.workspace_slug) {
-      paintSidebar(s);
-      if (statusEl) statusEl.textContent = "Workspace linked · chat uses your project context";
-      return s;
-    }
-    if (statusEl) statusEl.textContent = "Provisioning workspace on Mac (if app is running)…";
-    const row = await S.provisionOnMac(s);
-    if (row.ok) {
-      const merged = S.write(
-        Object.assign({}, s, {
-          workspace_path: row.path,
-          workspace_slug: row.slug,
-          workspace_ready: !!row.workspace_ready,
-          provisioned_at: new Date().toISOString(),
-          step: "workspace",
-        }),
-      );
-      paintSidebar(merged);
-      if (statusEl) {
-        statusEl.textContent = row.workspace_ready
-          ? ".sourcea kernel initialized on disk"
-          : "Folder created — open Mac app to finish init";
-      }
-      return merged;
-    }
-    if (statusEl) {
-      statusEl.textContent = "Browser workspace active — install Mac app for disk receipts";
-    }
-    paintSidebar(s);
-    return s;
+    const pill = $("sa-ws-provision-pill");
+    const browserOnly = Object.assign({}, s, { workspace_path: "", workspace_slug: "", workspace_ready: false });
+    paintSidebar(browserOnly);
+    if (pill) { pill.textContent = "Browser workspace"; pill.className = "sa-ws-status-pill is-pending"; }
+    if (statusEl) statusEl.textContent = "Native execution and credential binding require an independent paired-host grant.";
+    return browserOnly;
   }
 
   function bindChips() {
