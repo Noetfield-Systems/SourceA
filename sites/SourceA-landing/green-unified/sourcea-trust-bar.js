@@ -67,9 +67,7 @@
     });
     document.querySelectorAll("[data-trust-api-signed]").forEach((el) => {
       if (hook.signed_at) {
-        el.textContent = pub
-          ? '"just now"'
-          : '"' + String(hook.signed_at).slice(0, 19) + 'Z"';
+        el.textContent = '"' + String(hook.signed_at).slice(0, 19) + 'Z"';
       }
     });
   }
@@ -100,16 +98,9 @@
   function paintFactoryChip(data) {
     const pill = document.getElementById("sa-agent-pill-text");
     if (!pill || !data) return;
-    const n = data.valid_yes;
-    const total = data.valid_yes_total || 1000;
-    const gov = data.governance || {};
-    const rawVerdict = gov.verdict || "live";
-    const verdict = publicUi() ? window.SourceAPublicDisplay.humanizeGovernance(rawVerdict) : rawVerdict;
-    const checks = n != null ? `${n}/${total} checks` : "checks passing";
-    pill.textContent = publicUi()
-      ? `Live demo · ${verdict} · ${checks}`
-      : `Live proof · sample · ${verdict} · ${checks}`;
-    pill.dataset.saLive = "1";
+    const stamp = String(data.governance?.at || data.at || "unknown date").slice(0,10);
+    pill.textContent = "Saved governance sample · " + stamp;
+    pill.dataset.saLive = "0";
   }
 
   function paint(root, data) {
@@ -117,10 +108,9 @@
 
     const valid = root.querySelector("[data-trust-valid-yes]");
     if (valid) {
-      const n = data.valid_yes;
-      const total = data.valid_yes_total || 1000;
-      valid.textContent = n != null ? n + "/" + total : "—";
-      valid.setAttribute("title", data.factory_now_line || "Factory truth bundle");
+      const g = data.governance || {};
+      valid.textContent = Number.isInteger(g.checks_skip) ? [g.checks_pass+" PASS", g.checks_skip+" SKIP", g.checks_fail+" FAIL", g.checks_unknown+" UNKNOWN"].join(" · ") : "See dated proof";
+      valid.setAttribute("title", "Saved governance evidence; see dated proof for executed checks");
     }
 
     paintReceipts(data);

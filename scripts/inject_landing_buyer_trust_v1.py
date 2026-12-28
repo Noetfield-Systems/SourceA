@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Inject Buyer 1 trust signals for SourceA landing — live disk + GitHub API."""
 from __future__ import annotations
+from sourcea_proof_status_v1 import counts, observed_verdict
 
 import argparse
 import json
@@ -223,13 +224,17 @@ def governance_status(*, boot_path: Path = DATA / "boot-proof.json") -> dict:
         try:
             boot = json.loads(boot_path.read_text(encoding="utf-8"))
             checks = boot.get("checks") or []
-            passed = sum(1 for c in checks if c.get("ok"))
-            verdict = str(boot.get("verdict") or "UNKNOWN")
+            status_counts = counts(checks, boot.get("terminal_transcript") or "")
+            passed = status_counts["PASS"]
+            verdict = observed_verdict(boot)
             row.update(
                 {
-                    "status": "operational" if boot.get("ok") else "degraded",
+                    "status": "recorded" if verdict == "PASS" else "degraded",
                     "verdict": verdict,
                     "checks_pass": passed,
+                    "checks_skip": status_counts["SKIP"],
+                    "checks_fail": status_counts["FAIL"],
+                    "checks_unknown": status_counts["UNKNOWN"],
                     "checks_total": len(checks),
                     "at": boot.get("at"),
                 }
@@ -273,7 +278,7 @@ def build_trust_signals() -> dict:
             boot_at = str(json.loads(boot_path.read_text(encoding="utf-8")).get("at") or "")
         except (OSError, json.JSONDecodeError):
             pass
-    api_verdict = str(gov.get("verdict") or "PASS")
+    api_verdict = str(gov.get("verdict") or "UNKNOWN")
     if api_verdict not in ("PASS", "BLOCK"):
         api_verdict = "BLOCK"
     return {

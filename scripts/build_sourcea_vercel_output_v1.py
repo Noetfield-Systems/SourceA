@@ -308,7 +308,7 @@ def build(*, clean: bool = True) -> dict:
             "mvp_canonical": "/start",
             "mvp_hub_preserved": "/sourcea/48h-mvp",
             "mvp_retired_redirect": "/mvp → 301 /start",
-            "kernel": "/sourcea/",
+            "kernel": "/sourcea/kernel/",
             "full_site": "/sourcea/",
             "trust": "/sourcea/trust/",
             "proof_bundle_sample": "/sourcea/attach/proof-bundle-sample",

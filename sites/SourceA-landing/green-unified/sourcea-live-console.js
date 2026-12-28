@@ -100,8 +100,10 @@
     tick();
   }
 
-  function checkBadge(ok) {
-    return ok ? '<span class="sa-v pass">PASS</span>' : '<span class="sa-v block">BLOCK</span>';
+  function checkStatus(c, transcript="") { return window.SourceAPublicDisplay?.checkStatus(c, transcript) || "UNKNOWN"; }
+  function checkBadge(c, transcript="") {
+    const status = checkStatus(c, transcript);
+    return '<span class="sa-v '+(status === "PASS" ? "pass" : status === "FAIL" ? "block" : "")+'">'+status+'</span>';
   }
 
   function verdictClass(v) {
@@ -142,7 +144,7 @@
     const url = live.aeg_live_url || aeg.site_proof_url || "/sourcea/proof/live";
     const eid = fmtVal(aeg.evidence_id, "sample");
     const valid =
-      live.valid_yes != null ? `${live.valid_yes}/${live.valid_yes_total || 1000} snapshot checks` : "checks pending";
+      window.SourceAPublicDisplay?.checkSummary(checks, aeg.terminal_transcript) || "UNKNOWN";
     const pipe = live.pipeline || {};
     const heroRow = (pipe.top_next || []).find((r) => r.id === "cp-a0c7c6c607") || (pipe.top_next || [])[0];
 
@@ -152,7 +154,7 @@
       <li class="sa-roster-row sa-aeg-check-row">
         <code>${esc(c.name || c.id)}</code>
         <span>${esc(c.reason || "")}</span>
-        ${checkBadge(c.ok)}
+        ${checkBadge(c, aeg.terminal_transcript)}
       </li>`
       )
       .join("");
@@ -211,7 +213,7 @@
         <li class="sa-roster-row"><code>Brain</code><span>${esc(live.queue_sa || "queue")}</span><span class="sa-v pass">ROUTING</span></li>
         <li class="sa-roster-row"><code>Outreach</code><span>${m.sent || 0} sent</span><span class="sa-v ${m.sent ? "pass" : ""}">${m.sent ? "LIVE" : "DRAFT"}</span></li>
         <li class="sa-roster-row"><code>Prove</code><span>${m.proof_viewed || 0} viewed</span><span class="sa-v pass">READY</span></li>
-        <li class="sa-roster-row"><code>Guard</code><span>rules check</span>${checkBadge(boot.ok)}</li>
+        <li class="sa-roster-row"><code>Guard</code><span>rules check</span>${checkBadge({ok:boot.ok})}</li>
       </ul>
       <div class="sa-receipt-feed sa-biz-activity">
         <article class="sa-receipt-card is-active"><header><span class="${boot.ok ? "pass" : "block"}">${esc(boot.verdict || "BOOT")}</span><time>Now</time></header><p>${esc(live.factory_now_line || pipe.headline || "Factory sync")}</p></article>
@@ -267,15 +269,15 @@
       <li class="sa-roster-row">
         <code>${esc(c.name || c.id)}</code>
         <span>${esc(c.reason || "")}</span>
-        ${checkBadge(c.ok)}
+        ${checkBadge(c)}
       </li>`
       )
       .join("");
-    const blocks = checks.filter((c) => !c.ok);
+    const blocks = checks.filter((c) => checkStatus(c) === "FAIL");
     panel.innerHTML = `
       <div class="sa-fleet-head">
         <span>Ops monitor · ${esc(snapshotLabel(boot.at ? boot : live, "boot checks"))}</span>
-        <span class="sa-live">${blocks.length ? `${blocks.length} BLOCK` : "All PASS"}</span>
+        <span class="sa-live">${esc(window.SourceAPublicDisplay?.checkSummary(checks) || "UNKNOWN")}</span>
       </div>
       <div class="sa-fleet-stats">
         <div class="sa-metric"><strong>${checks.length}</strong><span>Boot checks</span></div>
@@ -304,8 +306,8 @@
     const checks = boot.checks || [];
     const terminal = checks
       .map((c) => {
-        const mark = c.ok ? "PASS" : "FAIL";
-        const cls = c.ok ? "sa-t-ok" : "sa-t-bad";
+        const mark = checkStatus(c);
+        const cls = mark === "PASS" ? "sa-t-ok" : mark === "FAIL" ? "sa-t-bad" : "sa-t-warn";
         return `  <span class="${cls}">[${mark}]</span> ${esc(c.name)}: ${esc(c.reason)}`;
       })
       .join("\n");
@@ -362,8 +364,8 @@ ${terminal}
     live.boot = newestRecord(live.boot, bootFeed) || live.boot || {};
     if (live.boot && Array.isArray(live.boot.checks)) {
       const checks = live.boot.checks;
-      live.boot.pass_count = live.boot.pass_count ?? checks.filter((check) => check.ok && !check.skipped).length;
-      live.boot.block_count = live.boot.block_count ?? checks.filter((check) => !check.ok).length;
+      live.boot.pass_count = checks.filter((check) => checkStatus(check) === "PASS").length;
+      live.boot.block_count = checks.filter((check) => checkStatus(check) === "FAIL").length;
     }
     live.aeg = newestRecord(live.aeg, aegFeed) || live.aeg || {};
     return live;
@@ -452,7 +454,7 @@ ${terminal}
       const n = live.valid_yes;
       const total = live.valid_yes_total || 1000;
       const verdict = boot.verdict || (live.governance || {}).verdict || "pending";
-      const checks = n != null ? `${n}/${total} recorded checks` : "checks not dated";
+      const checks = window.SourceAPublicDisplay?.checkSummary(boot.checks) || "UNKNOWN";
       pill.textContent = `${isCurrent ? "Live proof" : "Saved proof snapshot"} · last verified ${aegFreshness.date} · ${verdict} · ${checks}`;
       pill.dataset.saLive = isCurrent ? "1" : "0";
       markFreshness(pill, live.aeg);

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Inject live sourcea-boot --json output into green-unified terminal blocks."""
 from __future__ import annotations
+from sourcea_proof_status_v1 import check_status, counts
 
 import argparse
 import json
@@ -63,16 +64,11 @@ def _public_report_path(report_file: str | None) -> str:
 
 
 def _check_class(c: dict) -> str:
-    if c.get("skipped"):
-        return "sa-t-warn"
-    return "sa-t-ok" if c.get("ok") else "sa-t-bad"
-
+    mark = check_status(c)
+    return "sa-t-ok" if mark == "PASS" else "sa-t-bad" if mark == "FAIL" else "sa-t-warn"
 
 def _check_mark(c: dict) -> str:
-    if c.get("skipped"):
-        return "SKIP"
-    return "PASS" if c.get("ok") else "FAIL"
-
+    return check_status(c)
 
 def format_html_pre(row: dict) -> str:
     ok = bool(row.get("ok"))
@@ -213,8 +209,8 @@ def build_factory_live(boot_row: dict) -> dict:
         "verdict": boot_row.get("verdict"),
         "ok": boot_row.get("ok"),
         "checks": checks,
-        "pass_count": sum(1 for c in checks if c.get("ok")),
-        "block_count": sum(1 for c in checks if not c.get("ok")),
+        "pass_count": counts(checks)["PASS"],
+        "block_count": counts(checks)["FAIL"],
     }
     counts = (live.get("pipeline") or {}).get("counts") or {}
     live["metrics"] = {

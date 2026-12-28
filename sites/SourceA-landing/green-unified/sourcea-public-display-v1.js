@@ -39,7 +39,7 @@
 
   function humanizeVerdict(v) {
     const key = String(v || "").toUpperCase();
-    return VERDICT_LABELS[key] || "Complete";
+    return VERDICT_LABELS[key] || "Unknown";
   }
 
   function humanizeBlueprint(id) {
@@ -89,7 +89,24 @@
     );
   }
 
+  function checkStatus(c, transcript = "") {
+    const name = c.name || c.id;
+    const marks = new Set(Array.from(String(transcript).matchAll(/^\s*\[(PASS|SKIP|FAIL|UNKNOWN)\]\s+([\w-]+):/gm)).filter(m=>m[2]===name).map(m=>m[1]));
+    const explicit = String(c.status || "").toUpperCase();
+    if (marks.has("FAIL") || explicit === "FAIL" || c.ok === false) return "FAIL";
+    if (["PASS","SKIP","FAIL","UNKNOWN"].includes(explicit)) marks.add(explicit);
+    if (c.skipped === true || (c.mode === "portable" && /not required|first boot allowed|not configured|\bskipped\b/i.test(String(c.reason || "")))) marks.add("SKIP");
+    if (marks.size) return marks.size===1 ? [...marks][0] : "UNKNOWN";
+    return c.ok === true ? "PASS" : "UNKNOWN";
+  }
+  function checkSummary(checks, transcript = "") {
+    const counts = {PASS:0, SKIP:0, FAIL:0, UNKNOWN:0};
+    (checks || []).forEach(c => counts[checkStatus(c, transcript)]++);
+    return Object.entries(counts).filter(([,n])=>n).map(([k,n])=>n+" "+k).join(" · ") || "UNKNOWN";
+  }
   window.SourceAPublicDisplay = {
+    checkStatus,
+    checkSummary,
     isDevUi,
     humanizePackId,
     humanizeVerdict,

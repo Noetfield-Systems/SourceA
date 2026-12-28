@@ -9,6 +9,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from sourcea_proof_status_v1 import normalize_checks, counts_label, observed_verdict
 
 ROOT = Path(__file__).resolve().parents[1]
 LANDING = ROOT / "SourceA-landing" / "green-unified"
@@ -20,16 +21,6 @@ RECEIPT = SINA / "sourcea-aeg-live-inject-v1.json"
 PUBLIC_URLS = SINA / "sourcea-public-urls-v1.json"
 BOOTSTRAP_MARKER = "<!-- sa-aeg-bootstrap-v1 -->"
 
-BUYER_SAFE_TERMINAL = (
-    "$ sourcea-boot --json\n\n"
-    "SOURCEA_BOOT PASS ok=true\n"
-    "REPORT=receipts/sourcea-boot/BOOT_REPORT.json\n\n"
-    "  [SKIP] policy_version: no policy file (POLICY.md) (not configured)\n"
-    "  [PASS] provider: provider env present (ANTHROPIC_API_KEY)\n"
-    "  [SKIP] receipt_fresh: no prior receipt — first boot allowed\n"
-    "  [SKIP] queue_truth: no queue files configured (not configured)\n\n"
-    "blockers:\n  (none)"
-)
 
 
 def _sanitize_obj(obj: Any) -> Any:
@@ -86,19 +77,9 @@ def _checks_from_boot() -> list[dict]:
 
 
 def _align_aeg_proof(row: dict) -> dict:
-    """Buyer-facing proof must be internally consistent — no PASS hero with BLOCK transcript."""
-    verdict = str(row.get("verdict") or "UNKNOWN").upper()
-    if verdict == "PASS":
-        row["verdict"] = "PASS"
-        row["blockers"] = []
-        row["terminal_transcript"] = BUYER_SAFE_TERMINAL
-        return row
-    transcript = str(row.get("terminal_transcript") or "")
-    blockers = row.get("blockers") or []
-    if any(x in transcript for x in ("CRITIC_BOOT BLOCK", "ok=False", "[FAIL]", "gate_fresh")):
-        row["verdict"] = "BLOCK"
-        if not blockers:
-            row["blockers"] = ["Factory boot gate not fresh — see terminal transcript"]
+    """Preserve dated evidence, never substitute synthetic terminal success."""
+    row["verdict"] = observed_verdict(row)
+    row["checks"] = normalize_checks(row.get("checks") or [], row.get("terminal_transcript") or "")
     return row
 
 
@@ -120,21 +101,18 @@ def build_aeg_live() -> dict:
     base = str(pub.get("base_url") or "http://127.0.0.1:5180").rstrip("/")
     site_proof = f"{base}/sourcea/proof/live.html"
 
-    verdict = latest.get("verdict") or critic.get("verdict") or "UNKNOWN"
-    blockers = latest.get("blockers") or critic.get("blockers") or []
-    checks = _checks_from_boot() or critic.get("checks") or []
-    if boot.get("ok") and boot.get("verdict") == "PASS":
-        verdict = "PASS"
-        blockers = []
-        checks = boot.get("checks") or checks
-        terminal = BUYER_SAFE_TERMINAL
-    elif not terminal or any(x in terminal for x in ("Desktop/SourceA", "/Users/", "sinakazemnezhad", "CRITIC_BOOT BLOCK")):
-        terminal = BUYER_SAFE_TERMINAL
+    evidence = latest if latest.get("verdict") else critic if critic.get("verdict") else boot
+    verdict = evidence.get("verdict") or "UNKNOWN"
+    blockers = evidence.get("blockers") or []
+    checks = evidence.get("checks") or []
+    terminal = terminal if evidence is latest else str(evidence.get("terminal_transcript") or "")
+    if not terminal and evidence is latest:
+        terminal = str(latest.get("terminal_transcript") or "")
 
     row = {
         "schema": "sourcea-aeg-live-v1",
-        "at": _now(),
-        "evidence_id": latest.get("evidence_id"),
+        "at": evidence.get("at") or evidence.get("hosted_at"),
+        "evidence_id": evidence.get("evidence_id"),
         "verdict": verdict,
         "blockers": blockers,
         "terminal_transcript": terminal,
@@ -142,8 +120,8 @@ def build_aeg_live() -> dict:
         "boot_verdict": boot.get("verdict"),
         "site_proof_url": site_proof,
         "forensic_archive_url": latest.get("proof_url"),
-        "hosted_at": latest.get("hosted_at") or latest.get("at"),
-        "disclaimer": "Live inject from factory disk · same schema as weekly export bundle",
+        "hosted_at": evidence.get("hosted_at") or evidence.get("at"),
+        "disclaimer": "Saved factory evidence · date is the recorded evidence time",
     }
     return _sanitize_obj(_align_aeg_proof(row))
 
@@ -154,13 +132,11 @@ def _esc(s: Any) -> str:
 
 def _render_checks(checks: list[dict]) -> str:
     if not checks:
-        return '<div class="sa-aeg-check"><span class="sa-t-ok">[PASS]</span> boot checks loaded</div>'
+        return '<div class="sa-aeg-check"><span class="sa-t-warn">[UNKNOWN]</span> No recorded checks</div>'
     parts: list[str] = []
     for c in checks:
-        skipped = bool(c.get("skipped"))
-        ok = c.get("ok") and not skipped
-        mark = "SKIP" if skipped else ("PASS" if ok else "FAIL")
-        cls = "sa-t-warn" if skipped else ("sa-t-ok" if ok else "sa-t-bad")
+        mark = str(c.get("status") or "UNKNOWN")
+        cls = "sa-t-ok" if mark == "PASS" else "sa-t-bad" if mark == "FAIL" else "sa-t-warn"
         name = html.escape(str(c.get("name") or c.get("id") or "check"))
         reason = html.escape(str(c.get("reason") or "").replace("— skipped", "(not configured)"))
         line = f'<div class="sa-aeg-check"><span class="{cls}">[{mark}]</span> {name}'
@@ -173,7 +149,7 @@ def _render_checks(checks: list[dict]) -> str:
 
 def _render_blockers(blockers: list[str]) -> str:
     if not blockers:
-        return "<p>No blockers — factory boot PASS.</p>"
+        return "<p>No blockers recorded; skipped or unknown checks are not evidence of execution.</p>"
     items = "".join(f"<li>{html.escape(str(b))}</li>" for b in blockers)
     return f"<ul>{items}</ul>"
 
@@ -232,26 +208,21 @@ def hydrate_live_html(aeg: dict, factory: dict) -> bool:
     deposits = counts.get("pilot_deposit", 0)
     meta_parts: list[str] = []
     if aeg.get("hosted_at"):
-        meta_parts.append(f"Synced {str(aeg['hosted_at'])[:19].replace('T', ' UTC')}")
-    if factory.get("valid_yes") is not None:
-        meta_parts.append(f"Valid YES {factory['valid_yes']}/{factory.get('valid_yes_total') or 1000}")
+        meta_parts.append(f"Saved {str(aeg['hosted_at'])[:19].replace('T', ' UTC')}")
+    meta_parts.append(counts_label(aeg.get("checks") or [], aeg.get("terminal_transcript") or ""))
     if evidence_id:
         meta_parts.append(evidence_id)
-    meta = " · ".join(meta_parts) or "Live from factory disk"
+    meta = " · ".join(meta_parts) or "Saved factory evidence"
     sync_line = factory.get("factory_now_line") or aeg.get("disclaimer") or "Live from factory disk"
-    if str(aeg.get("verdict") or "").upper() == "PASS":
-        terminal = html.escape(BUYER_SAFE_TERMINAL)
-        blockers_html = _render_blockers([])
-    else:
-        terminal = html.escape(_sanitize_public_text(str(aeg.get("terminal_transcript") or "")))
-        blockers_html = _render_blockers(aeg.get("blockers") or [])
+    terminal = html.escape(_sanitize_public_text(str(aeg.get("terminal_transcript") or "No recorded transcript available.")))
+    blockers_html = _render_blockers(aeg.get("blockers") or [])
     verdict_cls = "is-pass" if verdict == "PASS" else ("is-block" if verdict == "BLOCK" else "")
 
     valid_yes = trust.get("valid_yes")
     valid_yes_total = trust.get("valid_yes_total") or 1000
     gov = trust.get("governance") or {}
-    proof_checks = f"{valid_yes}/{valid_yes_total}" if valid_yes is not None else f"{len(aeg.get('checks') or [])}/{len(aeg.get('checks') or [])}"
-    gov_verdict = str(gov.get("verdict") or verdict or "PASS")
+    proof_checks = counts_label(aeg.get("checks") or [], aeg.get("terminal_transcript") or "")
+    gov_verdict = str(gov.get("verdict") or verdict or "UNKNOWN")
 
     replacements = [
         (
