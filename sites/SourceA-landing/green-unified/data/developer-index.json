@@ -1,0 +1,60 @@
+{
+  "schema": "sourcea-developer-index-v1",
+  "generated": "2026-12-27",
+  "platform": "SourceA \u2014 modular AI platform for building, connecting, evaluating and operating intelligent products, agents, workflows and ventures",
+  "honest_limits": "No user, customer or revenue numbers are published without proof. Roadmap items are not live.",
+  "surfaces": [
+    {
+      "name": "Docs & Quickstart",
+      "url": "https://sourcea.app/docs",
+      "status": "live"
+    },
+    {
+      "name": "Evaluation (sourcea-boot)",
+      "url": "https://sourcea.app/eval",
+      "status": "live"
+    },
+    {
+      "name": "sourcea-boot on PyPI",
+      "url": "https://pypi.org/project/sourcea-boot/",
+      "status": "live",
+      "install": "pip install sourcea-boot"
+    },
+    {
+      "name": "Forge Terminal",
+      "url": "https://sourcea.app/sourcea/forge/terminal",
+      "status": "live"
+    },
+    {
+      "name": "Platform capabilities",
+      "url": "https://sourcea.app/sourcea/platform",
+      "status": "live"
+    },
+    {
+      "name": "Agent Atlas",
+      "url": "https://atlas.noetfield.com",
+      "status": "live",
+      "entries": 60,
+      "domains": 24,
+      "lessons": 30
+    },
+    {
+      "name": "llms.txt",
+      "url": "https://sourcea.app/llms.txt",
+      "status": "live"
+    },
+    {
+      "name": "Leak calculator",
+      "url": "https://sourcea.app/calculator",
+      "status": "live"
+    },
+    {
+      "name": "Public MCP server",
+      "status": "roadmap"
+    },
+    {
+      "name": "Public API & SDKs",
+      "status": "roadmap"
+    }
+  ]
+}

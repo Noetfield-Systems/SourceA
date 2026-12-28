@@ -40,6 +40,7 @@ FUNNEL_ROOT_PAGES = (
     "missed-calls.html",
     "double-data-entry.html",
     "zapier-vs-make-vs-n8n.html",
+    "docs.html",
 )
 ROOT_STATIC_FILES = ("llms.txt", "sitemap.xml", "robots.txt")
 
