@@ -80,6 +80,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify owner account and workspace trust boundary without providers
+        run: node --test scripts/test_sourcea_account_workspace_security_v1.cjs
       - name: Validate browser JavaScript syntax
         run: |
           set -euo pipefail
