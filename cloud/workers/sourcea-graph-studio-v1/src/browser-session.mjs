@@ -151,8 +151,14 @@ export function mapGraphBrowserRoute(request) {
   };
   const mapped = routes[request.method + " " + path];
   if (mapped) return { ok: true, mapped };
+  if (/^GET \/api\/studio\/reviews\/review_[a-f0-9]{64}$/.test(request.method+" "+path)) {
+    return { ok:true, mapped:path.replace(SESSION_PREFIX,"/internal/") };
+  }
+  // Historical run graph records have no independently verified browser
+  // owner binding; an Access session plus guessed run ID is insufficient.
+  // Service readback remains governed by the existing signed workload scope.
   if (/^GET \/api\/studio\/runs\/grun_[A-Za-z0-9_-]{1,120}$/.test(request.method + " " + path)) {
-    return { ok: true, mapped: path.replace(SESSION_PREFIX, "/v1/") };
+    return failure(403, "independent_run_owner_binding_required");
   }
   if (/^POST \/api\/studio\/(?:blueprints\/publish|runs)$/.test(request.method + " " + path)) {
     return failure(403, "independent_governor_permit_required");

@@ -4,7 +4,7 @@
  */
 
 import { DurableObject } from "cloudflare:workers";
-import { graphReviewRequest } from "./review-intents.mjs";
+import { graphReviewRequest, graphFounderReviewRead } from "./review-intents.mjs";
 import { authorizeScopedIngress, signServiceRequest } from "../../shared/scoped-ingress.mjs";
 import {
   authorizeGraphBrowserSession, mapGraphBrowserRoute, browserRequestAllowed,
@@ -88,8 +88,11 @@ export class GraphStudioCoordinatorDO extends DurableObject<Env> {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    if (path === "/internal/reviews" && url.hostname === "graph-internal") {
+    if ((path === "/internal/reviews" || path.startsWith("/internal/reviews/")) && url.hostname === "graph-internal") {
       return graphReviewRequest(request, this.ctx.storage, compileBlueprint);
+    }
+    if (path.startsWith("/internal/founder-reviews/") && url.hostname === "graph-internal") {
+      return graphFounderReviewRead(request, this.ctx.storage);
     }
 
     if (request.method === "GET" && path === "/health") {
@@ -386,6 +389,17 @@ export default {
       const verified = await authorizeScopedIngress(request, env, "graph");
       if (!verified.ok) {
         return cors(Response.json({ error: verified.reason }, { status: verified.status }), request, env);
+      }
+      if (verified.claims.scope === "graph.review.read") {
+        // Exact existing Founder service identity can read one reviewed
+        // digest. It receives no run lease, permit or new execution path.
+        const id=env.GRAPH_STUDIO.idFromName("graph-studio-v1");
+        const stub=env.GRAPH_STUDIO.get(id);
+        const internal=new Request("https://graph-internal"+url.pathname.replace("/v1/reviews/","/internal/founder-reviews/"),{
+          method:"GET",headers:{"X-SourceA-Verified-Caller":verified.claims.caller,
+                                "X-SourceA-Verified-Org":verified.claims.org}
+        });
+        return stub.fetch(internal);
       }
       // A signed browser-side API call is intentionally unsupported:
       // callers must use a trusted service-side signer, never expose keys to JS.

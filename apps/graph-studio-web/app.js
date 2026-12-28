@@ -303,7 +303,7 @@ function App() {
               : null,
           )
         : h("p", { style: { color: "#8b9aab", fontSize: "0.85rem" } }, "Select a node"),
-      h("section", {className:"review-intents"},h("h2",null,"Owner reviews"),h("p",null,"Review records are not native tasks or running agents."),h("button",{type:"button",onClick:refreshReviews},"Refresh evidence"),...reviews.map(row=>h("article",{key:row.review_id},h("strong",null,row.blueprint_id+" · "+row.state),h("p",null,row.plan_hash.slice(0,18)+"… · "+row.node_count+" nodes"),h("p",null,"WorkPacket: not issued · Permit: not issued · Lease: none · Receipt: none"),h("p",null,row.next_action)))),
+      h("section", {className:"review-intents"},h("h2",null,"Owner reviews"),h("p",null,"Review records are not native tasks or running agents."),h("button",{type:"button",onClick:refreshReviews},"Refresh evidence"),...reviews.map(row=>h("article",{key:row.review_id},h("strong",null,row.blueprint_id+" · "+row.state),h("p",null,row.plan_hash.slice(0,18)+"… · "+row.node_count+" nodes"),h("code",{title:"Exact reviewed intent ID for the existing FounderOS owner handoff"},row.review_id),h("button",{type:"button",onClick:async()=>{try{await navigator.clipboard.writeText(row.review_id);setStatus("Reviewed intent ID copied · source-only owner readback")}catch{setStatus("Select and copy the exact reviewed intent ID shown above")}}},"Copy review ID"),h("p",null,"WorkPacket: not issued · Permit: not issued · Lease: none · Receipt: none"),h("p",null,row.next_action)))),
       runGraph
         ? h(
             "div",

@@ -9,7 +9,7 @@ const pkg=await load(src('package','packages/graph-studio-v1/src/run-graph.ts'),
 const graph=kernel.WEBPAGE_REPAIR_L0_BLUEPRINT, compiled=await kernel.compileBlueprint(graph);
 assert.equal(compiled.ok,true);
 const plan=compiled.plan, payload={graph,reviewed_plan_hash:plan.plan_hash};
-const mk=()=>{let data=new Map(),serial=Promise.resolve();const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v))};return {...tx,transaction:f=>{const task=serial.then(()=>f(tx)); serial=task.catch(()=>{});return task},data}};
+const mk=()=>{let data=new Map(),serial=Promise.resolve();const tx={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),delete:async k=>data.delete(k)};return {...tx,transaction:f=>{const task=serial.then(()=>f(tx)); serial=task.catch(()=>{});return task},data}};
 const req=(method,subject,body=payload,host='graph-internal')=>new Request('https://'+host+'/internal/reviews',{method,headers:subject?{'X-SourceA-Verified-Subject':subject,'content-type':'application/json'}:{},...(method==='POST'?{body:JSON.stringify(body)}:{})});
 const call=(store,method='POST',subject='owner-a',body=payload,now=1000)=>review.graphReviewRequest(req(method,subject,body),store,kernel.compileBlueprint,now);
 test('unauthenticated or direct external draft cannot access storage',async()=>{const d=mk();assert.equal((await call(d,'POST','')).status,401);assert.equal((await review.graphReviewRequest(req('POST','owner-a',payload,'public.example'),d,kernel.compileBlueprint)).status,401);assert.equal(d.data.size,0)});
@@ -18,3 +18,30 @@ test('atomic concurrent same-plan review replay and account isolation',async()=>
 test('expired review reports expired and re-review never creates permit',async()=>{const d=mk();await call(d);const future=1000+86400001;const row=(await(await call(d,'GET','owner-a',payload,future)).json()).reviews[0];assert.equal(row.state,'EXPIRED');const newR=await call(d,'POST','owner-a',payload,future);assert.equal(newR.status,201);const saved=await newR.json();assert.equal(saved.review.review_id,row.review_id);assert.equal(saved.execution_authorized,false)});
 test('BFF maps only same-origin reviewed draft and keeps publish/run and cross-tenant closed',async()=>{const u='https://sourcea.example/api/studio/';const request=new Request(u+'reviews',{method:'POST',headers:{origin:'https://sourcea.example','X-SourceA-Studio-Request':'1','content-type':'application/json'},body:JSON.stringify(payload)});const mapped=browser.mapGraphBrowserRoute(request);assert.equal(mapped.mapped,'/internal/reviews');assert.equal((await browser.browserRequestAllowed(request,mapped)).ok,true);const csrf=new Request(u+'reviews',{method:'POST',headers:{origin:'https://attacker.example','X-SourceA-Studio-Request':'1','content-type':'application/json'},body:'{}'});assert.equal((await browser.browserRequestAllowed(csrf,browser.mapGraphBrowserRoute(csrf))).status,403);assert.equal(browser.mapGraphBrowserRoute(new Request(u+'reviews?org=other')).status,403);for(const route of ['runs','blueprints/publish'])assert.equal(browser.mapGraphBrowserRoute(new Request(u+route,{method:'POST'})).status,403)});
 test('Governor admission and audit cannot be presented as node execution or child lease',()=>{const mesh={run_id:'run_1',status:'ACCEPTED',terminal:'ACCEPTED',audit:[{kind:'ROLE',at:'x'},{kind:'VERIFYING',at:'x'}]};for(const project of [kernel.projectRunGraph,pkg.projectRunGraph]){const g=project(plan,mesh,'g1');assert.equal(g.nodes.every(n=>n.status==='PENDING'),true);assert.deepEqual(g.child_runs,[])}});
+
+const founderReq=(id,caller="founder-os",org="sourcea",method="GET")=>new Request("https://graph-internal/internal/founder-reviews/"+id,{method,headers:{"X-SourceA-Verified-Caller":caller,"X-SourceA-Verified-Org":org}});
+const ownerReq=(id,subject)=>new Request("https://graph-internal/internal/reviews/"+id,{headers:{"X-SourceA-Verified-Subject":subject}});
+test("same exact durable review ID is readable by its browser owner and signed Founder service, not another browser",async()=>{
+ const d=mk(),created=await(await call(d)).json(),id=created.review.review_id;
+ const f=await review.graphFounderReviewRead(founderReq(id),d,1001);assert.equal(f.status,200);
+ const result=await f.json();assert.equal(result.review.review_id,id);assert.equal(result.review.plan_hash,plan.plan_hash);assert.equal(result.execution_authorized,false);
+ assert.equal(result.review.company_work_packet_id,null);assert.equal(result.review.permit_id,null);assert.equal(result.review.lease_id,null);
+ assert.equal(JSON.stringify(result).includes("owner-a"),false);assert.equal(JSON.stringify(result).includes("owner_key"),false);assert.equal(JSON.stringify(result).includes("config"),false);
+ const own=await review.graphReviewRequest(ownerReq(id,"owner-a"),d,kernel.compileBlueprint,1001);assert.equal((await own.json()).review.review_id,id);
+ const foreign=await review.graphReviewRequest(ownerReq(id,"owner-b"),d,kernel.compileBlueprint,1001);assert.equal(foreign.status,404);
+ assert.equal((await review.graphFounderReviewRead(founderReq(id,"n8n"),d,1001)).status,401);
+ assert.equal((await review.graphFounderReviewRead(founderReq(id,"founder-os","other"),d,1001)).status,401);
+ assert.equal((await review.graphFounderReviewRead(founderReq(id,"founder-os","sourcea","POST"),d,1001)).status,401);
+ assert.equal((await review.graphFounderReviewRead(founderReq("review_"+"0".repeat(64)),d,1001)).status,404);
+ assert.equal((await review.graphFounderReviewRead(founderReq(id),d,1000+86400001)).status,410);
+});
+test("replay repairs legacy missing pointer only for exact same owner; stale or malformed indexes do not grant access",async()=>{
+ const d=mk(),created=await(await call(d)).json(),id=created.review.review_id;
+ d.data.delete("review_intent_lookup:"+id);
+ assert.equal((await review.graphFounderReviewRead(founderReq(id),d,1001)).status,404);
+ await call(d,"POST","owner-a",payload,1001);
+ assert.equal((await review.graphFounderReviewRead(founderReq(id),d,1001)).status,200);
+ d.data.set("review_intent_lookup:"+id,{owner_key:"review_intents:"+"a".repeat(64),review_id:id});
+ assert.equal((await review.graphFounderReviewRead(founderReq(id),d,1001)).status,404);
+ assert.equal((await call(d,"POST","owner-a",payload,1001)).status,409);
+});

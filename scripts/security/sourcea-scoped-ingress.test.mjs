@@ -207,3 +207,16 @@ test("nonce consumption is atomic API-bound and idempotent after restart", async
   assert.equal(await consumeVerifiedPostNonce(storage, "../escape"), false);
   assert.equal(entries.size, 2);
 });
+
+test("founder signed Graph review read is exact, service-scoped and cannot publish or dispatch",async()=>{
+ const id="review_"+"a".repeat(64),u="https://sourcea-graph-studio-v1.example/v1/reviews/"+id;
+ const signer={audience:"graph",caller:"founder-os",org:"sourcea",secret:env.SOURCEA_FOUNDER_CALLER_KEY};
+ const headers=await signServiceRequest("GET",u,"",signer);
+ const accepted=await authorizeScopedIngress(new Request(u,{headers}),env,"graph");
+ assert.equal(accepted.ok,true);assert.equal(accepted.claims.scope,"graph.review.read");
+ assert.equal((await authorizeScopedIngress(new Request(u.replace(id,"review_"+"b".repeat(64)),{headers}),env,"graph")).ok,false);
+ assert.equal((await authorizeScopedIngress(new Request(u+"?org=other",{headers}),env,"graph")).ok,false);
+ await assert.rejects(()=>signServiceRequest("GET",u.replace(id,"review_bad"),"",signer),/scope_not_supported/);
+ await assert.rejects(()=>signServiceRequest("GET",u,"",{...signer,caller:"n8n",secret:N8N_SECRET}),/caller_scope_denied/);
+ await assert.rejects(()=>signServiceRequest("POST",u,"{}",signer),/scope_not_supported/);
+});
