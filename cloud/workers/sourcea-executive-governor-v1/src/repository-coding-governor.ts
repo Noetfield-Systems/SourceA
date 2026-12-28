@@ -8,20 +8,20 @@ export interface CanonicalGovernorStorage extends StoreTransaction {transaction<
 type Scope={tenantId:string;projectId:string;repository:string;baseSha:string;paths:readonly string[]};
 export type RepositoryCodingRequest=Scope&Readonly<{
  ownerId:string;goalId:string;candidateId:string;approvalRef:string;decisionRecordRef:string;workPacketRef:string;
- subjectHash:string;manifestDigest:string;patchDigest:string;operations:readonly string[];
+ subjectHash:string;runtimeRequestDigest:string;manifestDigest:string;patchDigest:string;operations:readonly string[];
  budgetMicroUsd:number;expiresAt:string;idempotencyKey:string;
 }>;
 type VerifiedApproval=Readonly<{
  verified:true;approvalRef:string;requestDigest:string;authenticatedOwnerId:string;
  decision:{schema:"noetfield.executive.decision_record.v0";decision_id:string;decision_class:"REPOSITORY_CODING";goal_id:string;status:"APPROVED";founder_decision:true;zone:"GREEN";policy_version:string};
- packet:{schema:"noetfield.executive.work_packet.v0";action_id:string;decision_id:string;goal_id:string;status:"OPEN";executor_class:"bounded_repository_executor";inputs:readonly [Scope&{manifestDigest:string;patchDigest:string;operations:readonly string[]}];allowed_capabilities:readonly string[];forbidden_capabilities:readonly string[];budget:{max_attempts:number;max_minutes:number;max_cost_usd:number;max_fanout:number}};
- subjectHash:string;candidateId:string;issuerRef:string;authorityHash:string;
+ packet:{schema:"noetfield.executive.work_packet.v0";action_id:string;decision_id:string;goal_id:string;status:"OPEN";executor_class:"bounded_repository_executor";inputs:readonly [Scope&{runtimeRequestDigest:string;manifestDigest:string;patchDigest:string;operations:readonly string[]}];allowed_capabilities:readonly string[];forbidden_capabilities:readonly string[];budget:{max_attempts:number;max_minutes:number;max_cost_usd:number;max_fanout:number}};
+ subjectHash:string;candidateId:string;issuerRef:string;authorityHash:string;candidateBinding:{runtimeRequestDigest:string;manifestDigest:string;workPacketRef:string};
  reservationId:string;reservedMicroUsd:number;expiresAt:string;verificationReceiptRef:string;
 }>;
 type Lease=Readonly<{leaseId:string;runnerId:string;claimId:string;expiresAt:string}>;
 type VerifiedCodingReceipt=Readonly<{
- verified:true;receiptRef:string;verifierId:string;permitId:string;leaseId:string;requestDigest:string;manifestDigest:string;patchDigest:string;
- tenantId:string;projectId:string;repository:string;baseSha:string;headSha:string;paths:readonly string[];diffSha:string;
+ verified:true;receiptRef:string;verifierId:string;permitId:string;leaseId:string;requestDigest:string;runtimeRequestDigest:string;manifestDigest:string;patchDigest:string;
+ tenantId:string;projectId:string;repository:string;baseSha:string;headSha:string;paths:readonly string[];diffSha:string;durationMs:number;
  measuredCostMicroUsd:number;costBasis:"actual";testsPassed:true;buildPassed:true;
 }>;
 export interface RepositoryCodingTrust {
@@ -58,23 +58,23 @@ const scopeNames=(r:RepositoryCodingRequest)=>r.paths.map(x=>"repo:"+r.repositor
 const capabilityNames=(r:RepositoryCodingRequest)=>r.operations.map(x=>"repository-coding:"+x).sort();
 function validateRequest(r:RepositoryCodingRequest,p:RepositoryCodingPolicy,now:number){
  if(!p.enabled)reject("REPOSITORY_CODING_DISABLED");
- if(!r||typeof r!=="object"||Object.keys(r).sort().join(",")!==["tenantId","projectId","repository","baseSha","paths","ownerId","goalId","candidateId","approvalRef","decisionRecordRef","workPacketRef","subjectHash","manifestDigest","patchDigest","operations","budgetMicroUsd","expiresAt","idempotencyKey"].sort().join(",")||
+ if(!r||typeof r!=="object"||Object.keys(r).sort().join(",")!==["tenantId","projectId","repository","baseSha","paths","ownerId","goalId","candidateId","approvalRef","decisionRecordRef","workPacketRef","subjectHash","runtimeRequestDigest","manifestDigest","patchDigest","operations","budgetMicroUsd","expiresAt","idempotencyKey"].sort().join(",")||
    ![r.tenantId,r.projectId,r.ownerId,r.goalId,r.candidateId,r.approvalRef,r.decisionRecordRef,r.workPacketRef,r.idempotencyKey,p.runnerId].every(x=>typeof x==="string"&&ID.test(x))||
    r.tenantId!==p.tenantId||r.projectId!==p.projectId||r.repository!==p.repository||!REPO.test(r.repository)||r.repository.includes("..")||
    !SHA40.test(r.baseSha)||!Array.isArray(r.paths)||r.paths.length<1||r.paths.length>20||!r.paths.every(safePath)||new Set(r.paths).size!==r.paths.length||!r.paths.every(x=>p.allowedPaths.includes(x))||
    !Array.isArray(r.operations)||r.operations.length<3||r.operations.length>8||new Set(r.operations).size!==r.operations.length||!r.operations.every(x=>allowedOps.has(x))||
-   !r.operations.includes("apply-reviewed-files-and-local-commit")||!r.operations.includes("npm ci")||!r.operations.includes("npm run build")||!r.operations.some(x=>x==="npm test"||x==="npx vitest run")||
-   !HEX64.test(r.manifestDigest)||!HEX64.test(r.patchDigest)||!/^sha256:[a-f0-9]{64}$/.test(r.subjectHash)||!/^sha256:[a-f0-9]{64}$/.test(p.authorityHash)||
+   r.operations[0]!=="apply-reviewed-files-and-local-commit"||r.operations[1]!=="npm ci"||!r.operations.includes("npm run build")||!r.operations.some(x=>x==="npm test"||x==="npx vitest run")||
+   !HEX64.test(r.runtimeRequestDigest)||!HEX64.test(r.manifestDigest)||!HEX64.test(r.patchDigest)||!/^sha256:[a-f0-9]{64}$/.test(r.subjectHash)||!/^sha256:[a-f0-9]{64}$/.test(p.authorityHash)||
    !finiteMicro(r.budgetMicroUsd)||!finiteMicro(p.maximumBudgetMicroUsd)||r.budgetMicroUsd>p.maximumBudgetMicroUsd||
    !finiteMicro(p.maximumLeaseMs)||p.maximumLeaseMs<1000||p.maximumLeaseMs>900000||!p.issuerRef||!p.policyVersion||!future(r.expiresAt,now)||Date.parse(r.expiresAt)-now>900000)reject("REPOSITORY_CODING_SCOPE_DENIED");
 }
 function sameApproval(a:VerifiedApproval,r:RepositoryCodingRequest,p:RepositoryCodingPolicy,digest:string,now:number){
  const w=a.packet,d=a.decision,input=w.inputs?.[0];
- if(a.verified!==true||a.approvalRef!==r.approvalRef||a.authenticatedOwnerId!==r.ownerId||a.requestDigest!==digest||a.subjectHash!==r.subjectHash||a.candidateId!==r.candidateId||a.issuerRef!==p.issuerRef||a.authorityHash!==p.authorityHash||
+ if(a.verified!==true||a.approvalRef!==r.approvalRef||a.authenticatedOwnerId!==r.ownerId||a.requestDigest!==digest||a.subjectHash!==r.subjectHash||a.candidateId!==r.candidateId||a.issuerRef!==p.issuerRef||a.authorityHash!==p.authorityHash||a.candidateBinding.runtimeRequestDigest!==r.runtimeRequestDigest||a.candidateBinding.manifestDigest!==r.manifestDigest||a.candidateBinding.workPacketRef!==r.workPacketRef||
     !ID.test(a.reservationId)||!finiteMicro(a.reservedMicroUsd)||a.reservedMicroUsd!==r.budgetMicroUsd||!a.verificationReceiptRef||!future(a.expiresAt,now)||Date.parse(a.expiresAt)<Date.parse(r.expiresAt)||
     d.schema!=="noetfield.executive.decision_record.v0"||d.decision_id!==r.decisionRecordRef||d.goal_id!==r.goalId||d.decision_class!=="REPOSITORY_CODING"||d.status!=="APPROVED"||d.founder_decision!==true||d.zone!=="GREEN"||d.policy_version!==p.policyVersion||
     w.schema!=="noetfield.executive.work_packet.v0"||w.action_id!==r.workPacketRef||w.decision_id!==d.decision_id||w.goal_id!==r.goalId||w.status!=="OPEN"||w.executor_class!=="bounded_repository_executor"||w.inputs.length!==1||!input||
-    input.tenantId!==r.tenantId||input.projectId!==r.projectId||input.repository!==r.repository||input.baseSha!==r.baseSha||!same(input.paths,r.paths)||input.manifestDigest!==r.manifestDigest||input.patchDigest!==r.patchDigest||!same(input.operations,r.operations)||
+    input.tenantId!==r.tenantId||input.projectId!==r.projectId||input.repository!==r.repository||input.baseSha!==r.baseSha||!same(input.paths,r.paths)||input.runtimeRequestDigest!==r.runtimeRequestDigest||input.manifestDigest!==r.manifestDigest||input.patchDigest!==r.patchDigest||input.operations.length!==r.operations.length||input.operations.some((operation,index)=>operation!==r.operations[index])||
     !same(w.allowed_capabilities,capabilityNames(r))||!["protected_file_write","deploy:production","spawn:subagents"].every(x=>w.forbidden_capabilities.includes(x))||
     w.budget.max_attempts!==1||w.budget.max_fanout!==0||!Number.isSafeInteger(w.budget.max_minutes)||w.budget.max_minutes<1||w.budget.max_minutes>15||w.budget.max_cost_usd!==r.budgetMicroUsd/1e6)reject("REPOSITORY_CODING_OWNER_APPROVAL_DENIED");
 }
@@ -119,7 +119,7 @@ export class RepositoryCodingGovernor {
    if(row.state==="EXPIRED")reject("REPOSITORY_CODING_RECEIPT_DENIED");
    if(row.state==="VERIFIED"){if(await repositoryCodingDigest(row.receipt)!==await repositoryCodingDigest(receipt))reject("REPOSITORY_CODING_RECEIPT_REPLAY_CONFLICT");return row;}
    const r=row.request,l=row.lease,currentNow=this.now();
-   if(!future(l.expiresAt,currentNow)||!future(row.permit.expiresAt,currentNow)||receipt.verifierId===l.runnerId||!ID.test(receipt.verifierId)||receipt.tenantId!==r.tenantId||receipt.projectId!==r.projectId||receipt.repository!==r.repository||receipt.baseSha!==r.baseSha||receipt.headSha===r.baseSha||!SHA40.test(receipt.headSha)||!same(receipt.paths,r.paths)||receipt.patchDigest!==r.patchDigest||receipt.manifestDigest!==r.manifestDigest||!HEX64.test(receipt.diffSha)||receipt.costBasis!=="actual"||!finiteMicro(receipt.measuredCostMicroUsd)||receipt.measuredCostMicroUsd>r.budgetMicroUsd||receipt.testsPassed!==true||receipt.buildPassed!==true)reject("REPOSITORY_CODING_RECEIPT_DENIED");
+   if(!future(l.expiresAt,currentNow)||!future(row.permit.expiresAt,currentNow)||receipt.verifierId===l.runnerId||!ID.test(receipt.verifierId)||receipt.tenantId!==r.tenantId||receipt.projectId!==r.projectId||receipt.repository!==r.repository||receipt.baseSha!==r.baseSha||receipt.headSha===r.baseSha||!SHA40.test(receipt.headSha)||!same(receipt.paths,r.paths)||receipt.runtimeRequestDigest!==r.runtimeRequestDigest||receipt.patchDigest!==r.patchDigest||receipt.manifestDigest!==r.manifestDigest||!HEX64.test(receipt.diffSha)||!Number.isSafeInteger(receipt.durationMs)||receipt.durationMs<0||receipt.durationMs>this.policy.maximumLeaseMs||receipt.costBasis!=="actual"||!finiteMicro(receipt.measuredCostMicroUsd)||receipt.measuredCostMicroUsd>r.budgetMicroUsd||receipt.testsPassed!==true||receipt.buildPassed!==true)reject("REPOSITORY_CODING_RECEIPT_DENIED");
    const version=(await tx.get<number>("canonical_version")??1)+1;const next:RepositoryCodingRecord={...row,state:"VERIFIED",receipt,canonicalVersion:version};await tx.put(key(input.permitId),next);await tx.put("canonical_version",version);return next;
   });
  }
