@@ -15,6 +15,30 @@ const PAGES_PATH_ALIASES = new Map([
   ["/enterprise-ai-control-plane", "/sourcea/enterprise-ai-control-plane"],
 ]);
 
+
+// Main product aliases are explicit same-host canonical redirects. Do not
+// rewrite regional SKU mirrors, API routes, or method-bearing requests.
+const PUBLIC_CANONICAL_ALIASES = new Map([
+  ["/kernel", "/sourcea/kernel/"],
+  ["/kernel/", "/sourcea/kernel/"],
+  ["/pricing", "/sourcea/pricing"],
+  ["/pricing/", "/sourcea/pricing"],
+  ["/apps", "/sourcea/app-studio"],
+  ["/apps/", "/sourcea/app-studio"],
+  ["/operating-brain-install/", "/sourcea/operating-brain-install"],
+  ["/forge/terminal", "/sourcea/forge/terminal"],
+  ["/forge/terminal/", "/sourcea/forge/terminal"],
+]);
+const MAIN_PRODUCT_HOSTS = new Set(["sourcea.app", "www.sourcea.app"]);
+function canonicalAliasRedirect(request, incoming) {
+  if (!MAIN_PRODUCT_HOSTS.has(incoming.hostname) || !["GET", "HEAD"].includes(request.method)) return null;
+  const path = PUBLIC_CANONICAL_ALIASES.get(incoming.pathname);
+  if (!path) return null;
+  const target = new URL(path, incoming.origin);
+  target.search = incoming.search;
+  return Response.redirect(target.toString(), 302);
+}
+
 function resolvePagesPath(pathname) {
   if (PAGES_PATH_ALIASES.has(pathname)) return PAGES_PATH_ALIASES.get(pathname);
   if (pathname.startsWith("/attach/")) return `/sourcea/attach/${pathname.slice("/attach/".length)}`;
@@ -265,7 +289,9 @@ export default {
       }, 404);
     }
 
-    if (pathname === "/kernel" || pathname === "/kernel/") {
+    const canonical = canonicalAliasRedirect(request, incoming);
+    if (canonical) return canonical;
+    if (!MAIN_PRODUCT_HOSTS.has(incoming.hostname) && (pathname === "/kernel" || pathname === "/kernel/")) {
       return Response.redirect(`${incoming.origin}/sourcea/`, 302);
     }
 
@@ -276,7 +302,10 @@ export default {
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 async function fetchPagesCandidate(request, incoming, candidate, redirectBudget = 4) {
-  const target = new URL(candidate + incoming.search, PAGES);
+  const target = new URL(candidate, PAGES);
+  // A redirected candidate may already include the query. Never concatenate
+  // the original query twice; retain it only when the target lacks one.
+  if (!target.search) target.search = incoming.search;
   const headers = new Headers(request.headers);
   headers.set("Host", "sourcea-com.pages.dev");
   headers.delete("cf-connecting-ip");
