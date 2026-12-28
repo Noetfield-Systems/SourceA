@@ -20,6 +20,8 @@ type VerifiedApproval=Readonly<{
 }>;
 type Lease=Readonly<{leaseId:string;runnerId:string;claimId:string;expiresAt:string;startedAt:string}>;
 export type CodingProgress=Readonly<{verified:true;progressRef:string;tenantId:string;projectId:string;runnerId:string;claimId:string;permitId:string;leaseId:string;requestDigest:string;sequence:number;checkpointDigest:string;observedAt:string;expiresAt:string;consumedMicroUsd:number;elapsedMs:number}>;
+export type VerifiedWorkflowPlan=Readonly<{verified:true;planRef:string;planDigest:string;tenantId:string;projectId:string;ownerId:string;budgetMicroUsd:number;expiresAt:string;stages:readonly Readonly<{stageId:string;requestDigest:string;predecessors:readonly string[];maximumBudgetMicroUsd:number}>[]}>;
+export type WorkflowSuccessor=Readonly<{planRef:string;planDigest:string;stageId:string;triggerReceiptRef?:string}>;
 type VerifiedCodingReceipt=Readonly<{
  verified:true;receiptRef:string;verifierId:string;permitId:string;leaseId:string;requestDigest:string;runtimeRequestDigest:string;manifestDigest:string;patchDigest:string;
  tenantId:string;projectId:string;repository:string;baseSha:string;headSha:string;paths:readonly string[];diffSha:string;durationMs:number;
@@ -28,11 +30,12 @@ type VerifiedCodingReceipt=Readonly<{
 export interface RepositoryCodingTrust {
  resolveVerifiedApproval(input:{approvalRef:string;requestDigest:string}):Promise<VerifiedApproval|null>;
  resolveVerifiedRunner(input:{permitId:string;claimRef:string;requestDigest:string}):Promise<{verified:true;runnerId:string;claimId:string;permitId:string;requestDigest:string;expiresAt:string}|null>;
+ resolveVerifiedWorkflowPlan?(input:{planRef:string;planDigest:string}):Promise<VerifiedWorkflowPlan|null>;
  resolveVerifiedProgress?(input:{permitId:string;leaseId:string;progressRef:string;requestDigest:string}):Promise<CodingProgress|null>;
  resolveIndependentReceipt(input:{permitId:string;leaseId:string;receiptRef:string;requestDigest:string}):Promise<VerifiedCodingReceipt|null>;
 }
 export interface RepositoryCodingPolicy {
- enabled:boolean;tenantId:string;projectId:string;repository:string;allowedPaths:readonly string[];
+ enabled:boolean;workflowRequired?:boolean;tenantId:string;projectId:string;repository:string;allowedPaths:readonly string[];
  issuerRef:string;authorityHash:string;runnerId:string;maximumBudgetMicroUsd:number;maximumLeaseMs:number;policyVersion:string;
 }
 type PermitRecord=Readonly<{
@@ -40,7 +43,7 @@ type PermitRecord=Readonly<{
  scopes:readonly string[];capabilities:readonly string[];maximumCostUsd:number;issuedAt:string;expiresAt:string;authorityHash:string;
 }>;
 export type RepositoryCodingRecord=Readonly<{request:RepositoryCodingRequest;requestDigest:string;permit:PermitRecord;approvalReceiptRef:string;reservationId:string;canonicalVersion:number;
- state:"ADMITTED"|"CLAIMED"|"VERIFIED"|"EXPIRED";lease?:Lease;receipt?:VerifiedCodingReceipt;progress?:CodingProgress;maximumRuntimeMs?:number}>;
+ state:"ADMITTED"|"CLAIMED"|"VERIFIED"|"EXPIRED";lease?:Lease;receipt?:VerifiedCodingReceipt;progress?:CodingProgress;maximumRuntimeMs?:number;workflowBinding?:Readonly<{planRef:string;planDigest:string;stageId:string;predecessorReceiptRefs:readonly string[]}>}>;
 const HEX64=/^[a-f0-9]{64}$/;const SHA40=/^[a-f0-9]{40}$/;const ID=/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const REPO=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/;
 const safePath=(p:unknown):p is string=>typeof p==="string"&&p.length<=300&&/^[A-Za-z0-9_-][A-Za-z0-9._/-]*$/.test(p)&&p.split("/").every(x=>x&&!x.startsWith("."))&&!p.startsWith("governance/")&&!p.startsWith("secrets/");
@@ -56,6 +59,23 @@ const key=(id:string)=>"governor:repository-coding:permit:"+id;
 const approvalKey=(id:string)=>"governor:repository-coding:approval:"+id;
 const reservationKey=(id:string)=>"governor:repository-coding:reservation:"+id;
 const idemKey=(r:RepositoryCodingRequest)=>"governor:repository-coding:idem:"+r.tenantId+":"+r.projectId+":"+r.idempotencyKey;
+const stageKey=(tenantId:string,projectId:string,planDigest:string,stageId:string)=>"governor:repository-coding:workflow:"+tenantId+":"+projectId+":"+planDigest+":"+stageId;
+function workflowPlanBody(p:VerifiedWorkflowPlan){return {planRef:p.planRef,tenantId:p.tenantId,projectId:p.projectId,ownerId:p.ownerId,budgetMicroUsd:p.budgetMicroUsd,expiresAt:p.expiresAt,stages:p.stages};}
+export async function validateVerifiedWorkflowPlan(p:VerifiedWorkflowPlan,expected:WorkflowSuccessor,r:RepositoryCodingRequest,policy:RepositoryCodingPolicy,digest:string,now:number){
+ if(!p||p.verified!==true||p.planRef!==expected.planRef||p.planDigest!==expected.planDigest||!ID.test(p.planRef)||!HEX64.test(p.planDigest)||p.tenantId!==r.tenantId||p.tenantId!==policy.tenantId||p.projectId!==r.projectId||p.ownerId!==r.ownerId||!finiteMicro(p.budgetMicroUsd)||!future(p.expiresAt,now)||Date.parse(p.expiresAt)<Date.parse(r.expiresAt)||!Array.isArray(p.stages)||p.stages.length<1||p.stages.length>100)reject("REPOSITORY_CODING_WORKFLOW_PLAN_DENIED");
+ if(await repositoryCodingDigest(workflowPlanBody(p))!==p.planDigest)reject("REPOSITORY_CODING_WORKFLOW_PLAN_DENIED");
+ const byId=new Map<string,VerifiedWorkflowPlan["stages"][number]>(),digests=new Set<string>();let total=0;
+ for(const s of p.stages){
+  if(!s||!ID.test(s.stageId)||byId.has(s.stageId)||!HEX64.test(s.requestDigest)||digests.has(s.requestDigest)||!Array.isArray(s.predecessors)||s.predecessors.length>99||new Set(s.predecessors).size!==s.predecessors.length||!s.predecessors.every(x=>ID.test(x))||!finiteMicro(s.maximumBudgetMicroUsd))reject("REPOSITORY_CODING_WORKFLOW_PLAN_DENIED");
+  byId.set(s.stageId,s);digests.add(s.requestDigest);total+=s.maximumBudgetMicroUsd;if(!finiteMicro(total)||total>p.budgetMicroUsd)reject("REPOSITORY_CODING_WORKFLOW_BUDGET_DENIED");
+ }
+ const visiting=new Set<string>(),finished=new Set<string>();
+ function visit(id:string){if(finished.has(id))return;if(visiting.has(id)||!byId.has(id))reject("REPOSITORY_CODING_WORKFLOW_CYCLE_OR_EDGE_DENIED");visiting.add(id);for(const predecessor of byId.get(id)!.predecessors)visit(predecessor);visiting.delete(id);finished.add(id);}
+ for(const id of byId.keys())visit(id);
+ const stage=byId.get(expected.stageId);
+ if(!stage||stage.requestDigest!==digest||r.budgetMicroUsd>stage.maximumBudgetMicroUsd||(!stage.predecessors.length&&expected.triggerReceiptRef)|| (stage.predecessors.length>0&&(!expected.triggerReceiptRef||!ID.test(expected.triggerReceiptRef))))reject("REPOSITORY_CODING_WORKFLOW_STAGE_DENIED");
+ return {stage,byId};
+}
 const scopeNames=(r:RepositoryCodingRequest)=>r.paths.map(x=>"repo:"+r.repository+":"+r.baseSha+":"+x).sort();
 const capabilityNames=(r:RepositoryCodingRequest)=>r.operations.map(x=>"repository-coding:"+x).sort();
 function validateRequest(r:RepositoryCodingRequest,p:RepositoryCodingPolicy,now:number){
@@ -84,19 +104,49 @@ export class RepositoryCodingGovernor {
  constructor(private readonly storage:CanonicalGovernorStorage,private readonly policy:RepositoryCodingPolicy,private readonly trust?:RepositoryCodingTrust,private readonly now:()=>number=Date.now){}
  private enabled(){if(!this.policy.enabled||!this.trust)reject("REPOSITORY_CODING_DISABLED");return this.trust!;}
  async admit(r:RepositoryCodingRequest):Promise<RepositoryCodingRecord>{
+  if(this.policy.workflowRequired)reject("REPOSITORY_CODING_WORKFLOW_REQUIRED");return this.#admit(r);
+ }
+ /** Source-owned verified receipt event requests an admission, never a new
+  * scheduler or inheritance of the previous stage's permit. */
+ async admitSuccessor(r:RepositoryCodingRequest,w:WorkflowSuccessor):Promise<RepositoryCodingRecord>{
+  const trust=this.enabled();if(!this.policy.workflowRequired||!trust.resolveVerifiedWorkflowPlan||!w||!ID.test(w.planRef)||!HEX64.test(w.planDigest)||!ID.test(w.stageId))reject("REPOSITORY_CODING_WORKFLOW_UNCOMMISSIONED");
+  const p=await trust.resolveVerifiedWorkflowPlan({planRef:w.planRef,planDigest:w.planDigest});if(!p)reject("REPOSITORY_CODING_WORKFLOW_PLAN_DENIED");
+  return this.#admit(r,{ref:w,plan:p});
+ }
+ async #admit(r:RepositoryCodingRequest,workflow?:{ref:WorkflowSuccessor;plan:VerifiedWorkflowPlan}):Promise<RepositoryCodingRecord>{
   const trust=this.enabled(),now=this.now();validateRequest(r,this.policy,now);
-  const digest=await repositoryCodingDigest(r),a=await trust.resolveVerifiedApproval({approvalRef:r.approvalRef,requestDigest:digest});
+  const digest=await repositoryCodingDigest(r);
+  if(workflow)await validateVerifiedWorkflowPlan(workflow.plan,workflow.ref,r,this.policy,digest,now);
+  const a=await trust.resolveVerifiedApproval({approvalRef:r.approvalRef,requestDigest:digest});
   if(!a)reject("REPOSITORY_CODING_OWNER_APPROVAL_DENIED");sameApproval(a,r,this.policy,digest,now);
   const permitId="coding-permit-"+digest.slice(0,40);
   return this.storage.transaction(async tx=>{
     const currentNow=this.now();validateRequest(r,this.policy,currentNow);sameApproval(a,r,this.policy,digest,currentNow);
+    let workflowKey:string|undefined;
+    let workflowBinding:RepositoryCodingRecord["workflowBinding"];
+    if(workflow){
+     const {stage,byId}=await validateVerifiedWorkflowPlan(workflow.plan,workflow.ref,r,this.policy,digest,currentNow);
+     workflowKey=stageKey(r.tenantId,r.projectId,workflow.plan.planDigest,stage.stageId);
+     let triggered=stage.predecessors.length===0;
+     const predecessorReceiptRefs:string[]=[];
+     for(const predecessorId of stage.predecessors){
+      const priorId=await tx.get<string>(stageKey(r.tenantId,r.projectId,workflow.plan.planDigest,predecessorId));
+      const prior=priorId?await tx.get<RepositoryCodingRecord>(key(priorId)):undefined;
+      if(!prior||prior.requestDigest!==byId.get(predecessorId)!.requestDigest||prior.state!=="VERIFIED"||!prior.receipt||prior.receipt.verified!==true||prior.receipt.tenantId!==r.tenantId||prior.receipt.projectId!==r.projectId||prior.receipt.permitId!==prior.permit.permitId||prior.receipt.leaseId!==prior.lease?.leaseId)reject("REPOSITORY_CODING_WORKFLOW_PREDECESSOR_NOT_VERIFIED");
+      predecessorReceiptRefs.push(prior.receipt.receiptRef);
+      if(prior.receipt.receiptRef===workflow.ref.triggerReceiptRef)triggered=true;
+     }
+     if(!triggered)reject("REPOSITORY_CODING_WORKFLOW_TRIGGER_DENIED");
+     workflowBinding={planRef:workflow.ref.planRef,planDigest:workflow.plan.planDigest,stageId:stage.stageId,predecessorReceiptRefs};
+     const stagePermit=await tx.get<string>(workflowKey);if(stagePermit){const row=await tx.get<RepositoryCodingRecord>(key(stagePermit));if(!row||row.requestDigest!==digest||!row.workflowBinding||await repositoryCodingDigest(row.workflowBinding)!==await repositoryCodingDigest(workflowBinding))reject("REPOSITORY_CODING_WORKFLOW_REPLAY_CONFLICT");return row;}
+    }
     const existing=await tx.get<string>(idemKey(r));
-    if(existing){const row=await tx.get<RepositoryCodingRecord>(key(existing));if(!row||row.requestDigest!==digest)reject("REPOSITORY_CODING_REPLAY_CONFLICT");return row;}
+    if(existing){const row=await tx.get<RepositoryCodingRecord>(key(existing));if(!row||row.requestDigest!==digest||workflowKey)reject("REPOSITORY_CODING_REPLAY_CONFLICT");return row;}
     if(await tx.get(approvalKey(r.approvalRef))||await tx.get(reservationKey(a.reservationId)))reject("REPOSITORY_CODING_RESERVATION_REPLAY");
     const version=(await tx.get<number>("canonical_version")??1)+1;if(!Number.isSafeInteger(version))reject("REPOSITORY_CODING_VERSION_INVALID");
     const permit:PermitRecord={schemaVersion:"sinaos.action-permit-ref.v1",permitId,issuerRef:a.issuerRef,subjectHash:a.subjectHash,candidateId:r.candidateId,projectId:r.projectId,goalId:r.goalId,scopes:scopeNames(r),capabilities:capabilityNames(r),maximumCostUsd:r.budgetMicroUsd/1e6,issuedAt:iso(currentNow),expiresAt:r.expiresAt,authorityHash:a.authorityHash};
-    const row:RepositoryCodingRecord={request:r,requestDigest:digest,permit,approvalReceiptRef:a.verificationReceiptRef,reservationId:a.reservationId,canonicalVersion:version,state:"ADMITTED",maximumRuntimeMs:a.packet.budget.max_minutes*60000};
-    await tx.put(key(permitId),row);await tx.put(idemKey(r),permitId);await tx.put(approvalKey(r.approvalRef),permitId);await tx.put(reservationKey(a.reservationId),permitId);await tx.put("canonical_version",version);
+    const row:RepositoryCodingRecord={request:r,requestDigest:digest,permit,approvalReceiptRef:a.verificationReceiptRef,reservationId:a.reservationId,canonicalVersion:version,state:"ADMITTED",maximumRuntimeMs:a.packet.budget.max_minutes*60000,...(workflowBinding?{workflowBinding}:{})};
+    await tx.put(key(permitId),row);await tx.put(idemKey(r),permitId);await tx.put(approvalKey(r.approvalRef),permitId);await tx.put(reservationKey(a.reservationId),permitId);if(workflowKey)await tx.put(workflowKey,permitId);await tx.put("canonical_version",version);
     return row;
   });
  }

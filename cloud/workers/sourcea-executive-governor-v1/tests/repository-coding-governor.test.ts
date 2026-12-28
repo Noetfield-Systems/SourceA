@@ -118,5 +118,50 @@ test("canonical existing Governor storage: exact owner decision/packet, atomic b
   independent={...valid,permitId:ri.permitId,leaseId:ri.leaseId,requestDigest:paidDigest,receiptRef:ri.receiptRef,durationMs:2000,measuredCostMicroUsd:99};
   await assert.rejects(paidRuntime.recordVerified(ri),/RECEIPT_DENIED/);
   independent={...independent,measuredCostMicroUsd:100};assert.equal((await paidRuntime.recordVerified(ri)).state,"VERIFIED");
+  // Real canonical admission for 100 owner-approved stages; fanout/join,
+  // duplicate source receipts and verifier failure without a second queue.
+  const stages=Array.from({length:100},(_,i)=>({...req,approvalRef:"dag-approval-"+i,decisionRecordRef:"dag-decision-"+i,workPacketRef:"dag-packet-"+i,idempotencyKey:"dag-idem-"+i,goalId:"dag-goal-"+i,candidateId:"dag-candidate-"+i,expiresAt:iso(now+120000)}));
+  const stageDigests=await Promise.all(stages.map(repositoryCodingDigest));
+  const planBody={planRef:"dag-plan",tenantId:req.tenantId,projectId:req.projectId,ownerId:req.ownerId,budgetMicroUsd:0,expiresAt:iso(now+120000),stages:stages.map((r,i)=>({stageId:"s"+i,requestDigest:stageDigests[i],maximumBudgetMicroUsd:0,predecessors:i===0?[]:i<3?["s0"]:i===3?["s1","s2"]:["s"+(i-1)]}))};
+  let workflowPlan={...planBody,verified:true as const,planDigest:await repositoryCodingDigest(planBody)};
+  const dagPolicy={...policy,workflowRequired:true};
+  const dagTrust:RepositoryCodingTrust={...trust,async resolveVerifiedWorkflowPlan(){return checked(signed(workflowPlan,ownerKey),ownerKey)},async resolveVerifiedApproval(input){
+     const i=stageDigests.indexOf(input.requestDigest);if(i<0)return null;const x=stages[i];return checked(signed({...approved,approvalRef:x.approvalRef,requestDigest:stageDigests[i],reservationId:"dag-reserve-"+i,expiresAt:x.expiresAt,candidateId:x.candidateId,candidateBinding:{...approved.candidateBinding,workPacketRef:x.workPacketRef},decision:{...approved.decision,decision_id:x.decisionRecordRef,goal_id:x.goalId},packet:{...approved.packet,decision_id:x.decisionRecordRef,action_id:x.workPacketRef,goal_id:x.goalId}},ownerKey),ownerKey);
+  },async resolveVerifiedRunner(input){return checked(signed({verified:true,runnerId:policy.runnerId,claimId:input.claimRef,permitId:input.permitId,requestDigest:input.requestDigest,expiresAt:planBody.expiresAt},runnerKey),runnerKey)}};
+  let dagRuntime=new RepositoryCodingGovernor(store,dagPolicy,dagTrust,()=>now);
+  const wr=(i:number,trigger?:string)=>({planRef:workflowPlan.planRef,planDigest:workflowPlan.planDigest,stageId:"s"+i,...(trigger?{triggerReceiptRef:trigger}:{})});
+  await assert.rejects(dagRuntime.admit(stages[0]),/WORKFLOW_REQUIRED/);
+  const goodPlan=workflowPlan;
+  let badBody={...planBody,stages:planBody.stages.map((s,i)=>i===0?{...s,predecessors:["s99"]}:s)};
+  workflowPlan={...badBody,verified:true,planDigest:await repositoryCodingDigest(badBody)};
+  await assert.rejects(dagRuntime.admitSuccessor(stages[0],wr(0)),/CYCLE_OR_EDGE_DENIED/);
+  badBody={...planBody,stages:planBody.stages.map((s,i)=>i===0?{...s,maximumBudgetMicroUsd:1}:s)};
+  workflowPlan={...badBody,verified:true,planDigest:await repositoryCodingDigest(badBody)};
+  await assert.rejects(dagRuntime.admitSuccessor(stages[0],wr(0)),/WORKFLOW_BUDGET_DENIED/);
+  workflowPlan=goodPlan;
+  await assert.rejects(dagRuntime.admitSuccessor(stages[1],wr(1,"dag-receipt-0")),/PREDECESSOR_NOT_VERIFIED/);
+  const before=await store.get<number>("canonical_version");
+  const finish=async(i:number,trigger?:string,breakVerifier=false)=>{
+   const [stage,replay]=await Promise.all([dagRuntime.admitSuccessor(stages[i],wr(i,trigger)),dagRuntime.admitSuccessor(stages[i],wr(i,trigger))]);
+   assert.equal(stage.permit.permitId,replay.permit.permitId);
+   assert.equal(stage.workflowBinding?.stageId,"s"+i);
+   assert.equal(stage.workflowBinding?.predecessorReceiptRefs.length,planBody.stages[i].predecessors.length);
+   const claim=await dagRuntime.claim({permitId:stage.permit.permitId,claimRef:"dag-claim-"+i,requestDigest:stageDigests[i]});
+   const ri={permitId:stage.permit.permitId,leaseId:claim.lease!.leaseId,receiptRef:"dag-receipt-"+i,requestDigest:stageDigests[i]};
+   independent={...valid,permitId:ri.permitId,leaseId:ri.leaseId,requestDigest:ri.requestDigest,receiptRef:ri.receiptRef,durationMs:0,measuredCostMicroUsd:0,testsPassed:!breakVerifier};
+   if(breakVerifier){await assert.rejects(dagRuntime.recordVerified(ri),/RECEIPT_DENIED/);return {stage,ri};}
+   const result=await dagRuntime.recordVerified(ri);assert.equal(result.state,"VERIFIED");return {stage,ri};
+  };
+  await finish(0);await finish(1,"dag-receipt-0");
+  await assert.rejects(dagRuntime.admitSuccessor(stages[3],wr(3,"dag-receipt-1")),/PREDECESSOR_NOT_VERIFIED/);
+  const broken=await finish(2,"dag-receipt-0",true);
+  await assert.rejects(dagRuntime.admitSuccessor(stages[3],wr(3,"dag-receipt-1")),/PREDECESSOR_NOT_VERIFIED/);
+  independent={...independent,testsPassed:true};await dagRuntime.recordVerified(broken.ri);
+  await assert.rejects(dagRuntime.admitSuccessor(stages[3],wr(3,"forged-receipt")),/TRIGGER_DENIED/);
+  store.close();store=new SqliteCanonicalStore(path);dagRuntime=new RepositoryCodingGovernor(store,dagPolicy,dagTrust,()=>now);
+  await finish(3,"dag-receipt-2");
+  for(let i=4;i<100;i++)await finish(i,"dag-receipt-"+(i-1));
+  assert.equal(await store.get("canonical_version"),before!+300);
+  assert.equal((await dagRuntime.readback(stages[99]))?.state,"VERIFIED");
  }finally{store.close();rmSync(root,{recursive:true,force:true})}
 });
