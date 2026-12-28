@@ -67,12 +67,13 @@
       </div>
     </form>
 
+    <p class="sa-po-field-hint">Your browser can suggest and remember passwords. SourceA never saves your password in your project or chat.</p>
     <p class="sa-po-switch">Already have an account? <a href="/auth/sign-in">Sign in</a></p>
-    <p class="sa-po-status" id="sa-po-auth-status" hidden></p>
+    <p class="sa-po-status" id="sa-po-auth-status" role="status" aria-live="polite" hidden></p>
   </section>
 </main>
-<script src="/sourcea/sourcea-platform-session-v1.js?v=1.4.0"></script>
-<script src="/sourcea/sourcea-platform-auth-v1.js?v=1.4.0"></script>
+<script src="/sourcea/sourcea-platform-session-v1.js?v=1.6.0"></script>
+<script src="/sourcea/sourcea-platform-auth-v1.js?v=1.6.0"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   window.SourceAPlatformSession.mountStepNav(document.querySelector(".sa-po-steps"), "sign-in", { signLabel: "1 · Account" });

@@ -7,7 +7,7 @@
 
   const SCHEMA = "sourcea-platform-session-v1";
   const STORAGE_KEY = "sourcea-platform-session-v1";
-  const VERSION = "1.5.0";
+  const VERSION = "1.6.0";
   const STEPS = ["sign-in", "profile", "workspace"];
   const ROUTES = {
     signin: "/auth/sign-in",
@@ -26,13 +26,28 @@
     return { schema: SCHEMA, step: "sign-in" };
   }
 
+  // This is a UI preference projection, not an authentication store. Only
+  // the Auth module's freshly server-verified user can unlock private UI.
+  const PROFILE_FIELDS = ["email", "name", "supabase_user_id", "signed_in_at", "auth_provider",
+    "org", "project_name", "goal", "workspace_slug", "workspace_path", "profile",
+    "provisioned_at", "updated_at", "step"];
+  function cleanProjection(row) {
+    const clean = emptySession();
+    if (!row || typeof row !== "object") return clean;
+    for (const key of PROFILE_FIELDS) {
+      if (typeof row[key] === "string") clean[key] = row[key].slice(0, 2048);
+    }
+    if (typeof row.workspace_ready === "boolean") clean.workspace_ready = row.workspace_ready;
+    return clean;
+  }
+  function clearLocal() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+  }
+
   function readLocal() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      if (raw && raw.schema === SCHEMA) return raw;
-      if (raw && (raw.email || raw.supabase_user_id || raw.signed_in_at)) {
-        return Object.assign(emptySession(), raw, { schema: SCHEMA });
-      }
+      if (raw && raw.schema === SCHEMA) return cleanProjection(raw);
       return emptySession();
     } catch {
       return emptySession();
@@ -41,14 +56,15 @@
 
   function writeLocal(row) {
     const prev = readLocal();
-    const next = Object.assign(emptySession(), prev, row, { schema: SCHEMA, updated_at: new Date().toISOString() });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    const next = cleanProjection(Object.assign({}, prev, row, { updated_at: new Date().toISOString() }));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch (_) {}
     return next;
   }
 
   function isSignedIn(session) {
     const s = session || readLocal();
-    return !!((s.email || s.supabase_user_id) && s.signed_in_at);
+    const auth = global.SourceAPlatformAuth;
+    return !!(s.supabase_user_id && auth && auth.hasVerifiedSession && auth.hasVerifiedSession(s.supabase_user_id));
   }
 
   function stepIndex(step) {
@@ -64,17 +80,10 @@
     return false;
   }
 
-  function establishLocalSession(email, name) {
-    const em = String(email || "").trim();
-    const nm = String(name || "").trim() || (em ? em.split("@")[0] : "Founder");
-    if (!em) throw new Error("Email is required to start your Forge project.");
-    return writeLocal({
-      email: em,
-      name: nm,
-      signed_in_at: new Date().toISOString(),
-      auth_provider: "forge_local",
-      step: "profile",
-    });
+  function establishLocalSession() {
+    // Guest mode is the existing public demo; never write an account-shaped
+    // identity or send a guest's email to the native host.
+    return emptySession();
   }
 
   function mountStepNav(navEl, currentStep, opts) {
@@ -137,13 +146,9 @@
 
   function bootTier2HeadGuard(step) {
     if (typeof window === "undefined") return;
-    var s = readLocal();
-    if (canAccess(step, s)) return;
-    if (step === "workspace" && isSignedIn(s)) {
-      window.location.replace(ROUTES.profile);
-      return;
-    }
-    redirectToSignin();
+    // The head executes before Auth is loaded. Do not redirect using cache;
+    // DOMContentLoaded calls routeGuardAsync before rendering private data.
+    if (document.documentElement) document.documentElement.dataset.saAuthPending = step;
   }
 
   function routeGuard(step) {
@@ -158,10 +163,11 @@
   }
 
   async function routeGuardAsync(step) {
-    let s = readLocal();
-    if (!canAccess(step, s) && global.SourceAPlatformAuth && global.SourceAPlatformAuth.hydratePlatformSession) {
+    let s = emptySession();
+    if (global.SourceAPlatformAuth && global.SourceAPlatformAuth.hydratePlatformSession) {
       s = await global.SourceAPlatformAuth.hydratePlatformSession();
     }
+    if (document.documentElement) delete document.documentElement.dataset.saAuthPending;
     if (canAccess(step, s)) return s;
     if (step === "workspace" && isSignedIn(s)) {
       window.location.replace(ROUTES.profile);
@@ -173,6 +179,12 @@
 
   async function forgeApi(body) {
     const base = "http://127.0.0.1:13029";
+    // Public SourceA login does not authorize a native host or allow its
+    // loopback capability to be fetched. Existing native app may operate
+    // same-origin; remote browser handoff requires a paired host receipt.
+    if (global.location.origin !== base || !isSignedIn(readLocal())) {
+      throw new Error("Native host pairing required");
+    }
     const health = await fetch(base + "/health", { cache: "no-store" });
     if (!health.ok) throw new Error("Forge Terminal not running on this Mac");
     const token = (await health.json()).forge_local_token || "";
@@ -189,7 +201,8 @@
 
   async function syncToMac(session) {
     try {
-      await forgeApi({ action: "platform_session_save", session: session });
+      if (!isSignedIn(session)) return false;
+      await forgeApi({ action: "platform_session_save", session: cleanProjection(session) });
       return true;
     } catch {
       return false;
@@ -215,7 +228,9 @@
   async function pullFromMac() {
     try {
       const row = await forgeApi({ action: "platform_session_get" });
-      if (row.session && row.session.workspace_path) {
+      if (row.session && row.session.workspace_path &&
+          row.session.supabase_user_id === readLocal().supabase_user_id &&
+          isSignedIn(readLocal())) {
         writeLocal(row.session);
       }
       return row;
@@ -230,16 +245,9 @@
     } catch (_) {
       /* quiet */
     }
-    if (global.SourceAPlatformAuth && global.SourceAPlatformAuth.signOutSupabase) {
-      try {
-        await global.SourceAPlatformAuth.signOutSupabase();
-      } catch (_) {
-        /* quiet */
-      }
-    }
-    if (typeof window !== "undefined") {
-      window.location.href = ROUTES.signout;
-    }
+    // The explicit sign-out page performs and verifies provider sign-out.
+    // Do not redirect through a private page or claim success before it returns.
+    if (typeof window !== "undefined") window.location.replace(ROUTES.signout);
   }
 
   function initials(name, email) {
@@ -256,6 +264,7 @@
     ROUTES: ROUTES,
     read: readLocal,
     write: writeLocal,
+    clear: clearLocal,
     isSignedIn: isSignedIn,
     canAccess: canAccess,
     signInUrl: signInUrl,
