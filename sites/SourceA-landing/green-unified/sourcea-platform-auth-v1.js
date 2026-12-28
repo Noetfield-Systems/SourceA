@@ -5,13 +5,29 @@
 (function (global) {
   "use strict";
 
-  const AUTH_VERSION = "1.5.0";
+  const AUTH_VERSION = "1.6.0";
   const CONFIG_URL = "/sourcea/data/sourcea-platform-auth-config-v1.json";
   const SUPABASE_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js";
   const DEFAULT_VENTURE = "sourcea";
 
   let config = null;
   let client = null;
+  let verifiedUserId = null;
+  let callbackAttempt = null;
+  let recoveryUserId = null;
+  let authListenerInstalled = false;
+  let sessionEpoch = 0;
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  function hasVerifiedSession(id) {
+    return !recoveryUserId && typeof id === "string" && verifiedUserId === id;
+  }
+
+  function invalidateIdentity() {
+    verifiedUserId = null;
+    recoveryUserId = null;
+    sessionEpoch += 1;
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -39,7 +55,12 @@
     if (/email not confirmed/i.test(msg)) {
       return "Confirm your email first — check your inbox, then sign in.";
     }
-    return msg || "Sign-in failed";
+    if (/session|expired|invalid grant|code verifier/i.test(msg)) {
+      return "This sign-in or recovery link is no longer valid. Start again from sign in.";
+    }
+    if (/rate limit|too many requests/i.test(msg)) return "Too many attempts. Please wait and try again.";
+    if (/wiring up|not configured/i.test(msg)) return "Account sign-in is not configured. You can use the public demo.";
+    return "Account request could not be completed. Please try again.";
   }
 
   function ventureClaim() {
@@ -87,9 +108,11 @@
   function applyUserToSession(user) {
     const S = global.SourceAPlatformSession;
     if (!S || !user) return S ? S.read() : {};
-    const merged = S.write(Object.assign({}, S.read(), sessionFromUser(user)));
-    S.syncToMac(merged);
-    return merged;
+    if (!hasVerifiedSession(user.id)) return S.read();
+    const prior = S.read();
+    // Never merge another account's locally cached workspace/preferences.
+    if (prior.supabase_user_id !== user.id) S.clear();
+    return S.write(sessionFromUser(user));
   }
 
   function routeAfterSignIn(merged) {
@@ -97,8 +120,14 @@
     if (!S) return;
     const params = new URLSearchParams(global.location.search || "");
     const next = params.get("next");
-    if (next && next.startsWith("/") && next.indexOf("//") === -1) {
-      global.location.href = next;
+    let pending = null;
+    try {
+      pending = sessionStorage.getItem("sourcea-auth-next-v1");
+      sessionStorage.removeItem("sourcea-auth-next-v1");
+    } catch (_) {}
+    const safeNext = validatedNext(next) || validatedNext(pending);
+    if (safeNext) {
+      global.location.href = safeNext;
       return;
     }
     const R = S.ROUTES;
@@ -109,20 +138,49 @@
     global.location.href = R.profile;
   }
 
-  function afterAuth(user) {
-    routeAfterSignIn(applyUserToSession(user));
+  function validatedNext(next) {
+    if (!next || !next.startsWith("/") || next.startsWith("//") ||
+        /[\\\u0000-\u001f\u007f]/.test(next)) return null;
+    try {
+      const target = new URL(next, global.location.origin);
+      if (target.origin !== global.location.origin || /^\/auth(?:\/|$)/.test(target.pathname)
+          || /\/forge\/terminal\/(?:sign-?in|sign-?up)(?:\/|$)/.test(target.pathname)) return null;
+      return target.pathname + target.search + target.hash;
+    } catch (_) { return null; }
+  }
+
+  async function verifiedUser(sb) {
+    const epoch = sessionEpoch;
+    const row = await sb.auth.getUser();
+    const user = row && !row.error && row.data && row.data.user;
+    if (epoch !== sessionEpoch) return null;
+    if (!user || user.is_anonymous === true ||
+        !UUID.test(user.id || "") || typeof user.email !== "string" || !user.email) {
+      verifiedUserId = null;
+      return null;
+    }
+    return user;
+  }
+
+  async function verifyAccount() {
+    const sb = await getClient();
+    const user = await verifiedUser(sb);
+    if (!user || recoveryUserId) return null;
+    verifiedUserId = user.id;
+    return applyUserToSession(user);
+  }
+
+  async function afterAuth() {
+    const merged = await verifyAccount();
+    if (!merged) throw new Error("Account session not verified");
+    routeAfterSignIn(merged);
   }
 
   function clearAuthParamsFromUrl() {
-    const u = new URL(global.location.href);
-    ["code", "error", "error_code", "error_description"].forEach(function (k) {
-      u.searchParams.delete(k);
-    });
-    const clean = u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "");
-    global.history.replaceState(null, "", clean + u.hash.replace(/access_token=[^&]+&?|refresh_token=[^&]+&?|type=[^&]+&?/g, "").replace(/^#$/, ""));
-    if (global.location.hash && (global.location.hash.includes("access_token") || global.location.hash.includes("error"))) {
-      global.history.replaceState(null, "", u.pathname + u.search);
-    }
+    const url = new URL(global.location.href);
+    // The callback can contain credentials; remove the complete query/hash.
+    // Do not carry an attacker-selected parameter into the app or model.
+    global.history.replaceState(null, "", url.pathname);
   }
 
   function parseUrlAuthError() {
@@ -181,7 +239,9 @@
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        // Exchange only on the canonical callback. Auto consumption and
+        // explicit exchange together can spend a one-time PKCE code twice.
+        detectSessionInUrl: false,
         flowType: "pkce",
       },
     });
@@ -189,88 +249,85 @@
   }
 
   async function consumeOAuthCallback(sb) {
-    const params = new URLSearchParams(global.location.search || "");
-    const code = params.get("code");
-    const urlErr = parseUrlAuthError();
-    if (urlErr) throw new Error(friendlyAuthError(urlErr));
-
-    if (code) {
-      const row = await sb.auth.exchangeCodeForSession(code);
-      if (row.error) throw row.error;
-      clearAuthParamsFromUrl();
-      return row.data && row.data.session;
-    }
-
-    const hash = global.location.hash || "";
-    if (hash.includes("access_token") || hash.includes("type=recovery")) {
-      const row = await sb.auth.getSession();
-      clearAuthParamsFromUrl();
-      return row.data && row.data.session;
-    }
-    return null;
+    if (callbackAttempt) return callbackAttempt;
+    callbackAttempt = (async function () {
+      const params = new URLSearchParams(global.location.search || "");
+      const code = params.get("code");
+      const urlErr = parseUrlAuthError();
+      if (urlErr || !code || params.getAll("code").length !== 1 ||
+          (global.location.hash || "").includes("access_token")) {
+        clearAuthParamsFromUrl();
+        throw new Error("Invalid or expired callback session");
+      }
+      let recoveryEvent = false;
+      // The provider SDK emits PASSWORD_RECOVERY when the issued PKCE flow
+      // was a recovery. A user-controlled URL flag is never sufficient.
+      const watch = sb.auth.onAuthStateChange(function (event) {
+        if (event === "PASSWORD_RECOVERY") recoveryEvent = true;
+      });
+      try {
+        const row = await sb.auth.exchangeCodeForSession(code);
+        if (row.error || !row.data || !row.data.session || !row.data.session.user) {
+          throw new Error("Invalid or expired callback session");
+        }
+        return { userId: row.data.session.user.id, recovery: recoveryEvent || row.data.redirectType === "recovery" };
+      } finally {
+        clearAuthParamsFromUrl();
+        if (watch && watch.data && watch.data.subscription) watch.data.subscription.unsubscribe();
+      }
+    })();
+    return callbackAttempt;
   }
 
   async function hydratePlatformSession() {
     const S = global.SourceAPlatformSession;
     if (!S) return {};
-    let cur = S.read();
-    if (S.isSignedIn(cur)) return cur;
+    if (recoveryUserId) return { schema: S.SCHEMA, step: "sign-in" };
+    // Always revalidate the provider account. Browser profile JSON is not
+    // session proof, even if it has a plausible email, UUID and timestamp.
     try {
-      const sb = await getClient();
-      await consumeOAuthCallback(sb);
-      const row = await sb.auth.getSession();
-      if (row.data && row.data.session && row.data.session.user) {
-        cur = applyUserToSession(row.data.session.user);
-      }
-    } catch (e) {
-      const status = $("sa-po-auth-status");
-      if (status) showStatus(status, friendlyAuthError(e), "error");
-    }
-    return cur;
+      const merged = await verifyAccount();
+      if (merged) return merged;
+    } catch (_) {}
+    invalidateIdentity();
+    S.clear();
+    return S.read();
   }
 
   function wireAuthStateListener() {
-    getClient()
-      .then(function (sb) {
-        sb.auth.onAuthStateChange(function (event, session) {
-          if ((event === "SIGNED_IN" || event === "TOKEN_REFRESHED") && session && session.user) {
-            const S = global.SourceAPlatformSession;
-            const path = global.location.pathname || "";
-            if (
-              S &&
-              (path.indexOf("signin") !== -1 ||
-                path.indexOf("sign-in") !== -1 ||
-                path.indexOf("signup") !== -1 ||
-                path.indexOf("sign-up") !== -1 ||
-                path.indexOf("/auth/callback") !== -1)
-            ) {
-              afterAuth(session.user);
-            }
-          }
-        });
-      })
-      .catch(function () {
-        /* unconfigured */
+    getClient().then(function (sb) {
+      if (authListenerInstalled) return;
+      authListenerInstalled = true;
+      sb.auth.onAuthStateChange(function (event) {
+        // No redirects, model calls, or native writes from unverified SDK events.
+        // The next action/route performs getUser() over the provider session.
+        if (event === "SIGNED_OUT") {
+          invalidateIdentity();
+          const S = global.SourceAPlatformSession;
+          if (S) S.clear();
+        }
       });
+    }).catch(function () {});
   }
 
   async function signOutSupabase() {
+    invalidateIdentity();
+    const S = global.SourceAPlatformSession;
+    if (S) S.clear();
     try {
       const sb = await getClient();
-      await sb.auth.signOut();
+      const row = await sb.auth.signOut({ scope: "local" });
+      if (row.error) throw row.error;
+      return true;
     } catch (_) {
-      /* quiet */
+      return false;
     }
-    client = null;
   }
 
   async function handleOAuthReturn() {
     const merged = await hydratePlatformSession();
     const S = global.SourceAPlatformSession;
-    const path = global.location.pathname || "";
-    if (S && S.isSignedIn(merged) && (path.indexOf("signin") !== -1 || path.indexOf("sign-in") !== -1 || path.indexOf("signup") !== -1 || path.indexOf("sign-up") !== -1 || path.indexOf("/auth/callback") !== -1)) {
-      routeAfterSignIn(merged);
-    }
+    if (S && S.isSignedIn(merged)) routeAfterSignIn(merged);
   }
 
   async function signInWithPassword(email, password) {
@@ -278,20 +335,30 @@
     const row = await sb.auth.signInWithPassword({ email: email, password: password });
     if (row.error) throw row.error;
     if (!row.data || !row.data.user) throw new Error("Sign in failed");
-    afterAuth(row.data.user);
+    await afterAuth();
+  }
+
+  function rememberNext() {
+    const next = validatedNext(new URLSearchParams(global.location.search || "").get("next"));
+    try {
+      sessionStorage.removeItem("sourcea-auth-next-v1");
+      if (next) sessionStorage.setItem("sourcea-auth-next-v1", next);
+    } catch (_) {}
   }
 
   async function signInWithMagicLink(email) {
+    rememberNext();
     const sb = await getClient();
     const row = await sb.auth.signInWithOtp({
       email: email,
-      options: { emailRedirectTo: callbackUrl(), shouldCreateUser: true },
+      options: { emailRedirectTo: callbackUrl(), shouldCreateUser: false },
     });
     if (row.error) throw row.error;
     return { sent: true };
   }
 
   async function sendPasswordReset(email) {
+    try { sessionStorage.removeItem("sourcea-auth-next-v1"); } catch (_) {}
     const sb = await getClient();
     const row = await sb.auth.resetPasswordForEmail(email, { redirectTo: callbackUrl() });
     if (row.error) throw row.error;
@@ -311,13 +378,19 @@
     });
     if (row.error) throw row.error;
     if (row.data && row.data.user && row.data.session) {
-      afterAuth(row.data.user);
+      await afterAuth();
       return;
     }
     return { needsEmailConfirm: true };
   }
 
   async function signInWithOAuth(provider) {
+    rememberNext();
+    const cfg = await loadConfig();
+    if (!["google", "github"].includes(provider) ||
+        !Array.isArray(cfg.oauth_providers) || !cfg.oauth_providers.includes(provider)) {
+      throw new Error("Provider is not enabled");
+    }
     const sb = await getClient();
     const row = await sb.auth.signInWithOAuth({
       provider: provider,
@@ -368,25 +441,11 @@
   }
 
   function bindLocalForgeStart() {
-    const status = $("sa-po-auth-status");
     const btn = $("sa-ft-local-start");
     if (!btn) return;
     btn.addEventListener("click", function () {
-      const S = global.SourceAPlatformSession;
-      const email = ($("sa-ft-local-email") || {}).value.trim();
-      const name = ($("sa-ft-local-name") || {}).value.trim();
-      if (!email) {
-        showStatus(status, "Email is required to start your Forge project.", "error");
-        return;
-      }
-      showStatus(status, "Starting your project…", "ok");
-      try {
-        const merged = S.establishLocalSession(email, name);
-        S.syncToMac(merged);
-        routeAfterSignIn(merged);
-      } catch (e) {
-        showStatus(status, String(e.message || e), "error");
-      }
+      // No email/password or private workspace enrollment in guest mode.
+      global.location.href = "/sourcea/forge/terminal";
     });
   }
 
@@ -405,7 +464,7 @@
         showStatus(status, "Sending magic link…", "ok");
         signInWithMagicLink(email)
           .then(function () {
-            showStatus(status, "Check your email — click the link to sign in.", "ok");
+            showStatus(status, "If this email has an account, check its inbox and open the sign-in link in this browser.", "ok");
           })
           .catch(function (e) {
             showStatus(status, friendlyAuthError(e), "error");
@@ -423,7 +482,7 @@
         showStatus(status, "Sending reset link…", "ok");
         sendPasswordReset(email)
           .then(function () {
-            showStatus(status, "Password reset email sent — check your inbox.", "ok");
+            showStatus(status, "If an account exists, check its inbox for a recovery link. Open it in this browser.", "ok");
           })
           .catch(function (e) {
             showStatus(status, friendlyAuthError(e), "error");
@@ -481,12 +540,15 @@
       form.addEventListener("submit", function (ev) {
         ev.preventDefault();
         const email = ($("sa-po-email") || {}).value.trim();
-        const password = ($("sa-po-password") || {}).value || "";
+        const passwordInput = $("sa-po-password");
+        const password = (passwordInput || {}).value || "";
         if (!email || !password) return;
+        // Browser password manager can offer to remember the password.
+        // Do not put the value in status, local storage, or workspace state.
         showStatus(status, "Signing in…", "ok");
         signInWithPassword(email, password).catch(function (e) {
           showStatus(status, friendlyAuthError(e), "error");
-        });
+        }).finally(function () { if (passwordInput) passwordInput.value = ""; });
       });
     }
     bindMagicLinkAndReset();
@@ -567,6 +629,9 @@
           })
           .catch(function (e) {
             showStatus(status, friendlyAuthError(e), "error");
+          }).finally(function () {
+            if ($("sa-po-password")) $("sa-po-password").value = "";
+            if ($("sa-po-password-confirm")) $("sa-po-password-confirm").value = "";
           });
       });
     }
@@ -595,22 +660,58 @@
 
   async function bootCallbackPage() {
     const status = $("sa-auth-callback-status");
+    const form = $("sa-auth-recovery-form");
     try {
-      const merged = await hydratePlatformSession();
-      const S = global.SourceAPlatformSession;
-      if (S && S.isSignedIn(merged)) {
-        routeAfterSignIn(merged);
+      const sb = await getClient();
+      const callback = await consumeOAuthCallback(sb);
+      const user = await verifiedUser(sb);
+      if (!user || user.id !== callback.userId) throw new Error("Account session not verified");
+      if (callback.recovery) {
+        recoveryUserId = user.id;
+        verifiedUserId = null;
+        const S = global.SourceAPlatformSession;
+        if (S) S.clear();
+        if (!form) throw new Error("Recovery form unavailable");
+        showStatus(status, "Choose a new password. Your recovery session is verified.", "ok");
+        form.hidden = false;
+        let busy = false;
+        form.addEventListener("submit", async function (event) {
+          event.preventDefault();
+          if (busy || !recoveryUserId) return;
+          const password = $("sa-auth-new-password"), confirmation = $("sa-auth-confirm-password");
+          if (!password || !confirmation || password.value.length < 8 || password.value !== confirmation.value) {
+            showStatus(status, "Enter matching passwords with at least 8 characters.", "error");
+            return;
+          }
+          const nextPassword = password.value;
+          busy = true;
+          try {
+            const verified = await verifiedUser(sb);
+            if (!verified || verified.id !== recoveryUserId) throw new Error("Recovery session expired");
+            const row = await sb.auth.updateUser({ password: nextPassword });
+            if (row.error) throw row.error;
+            form.hidden = true;
+            if (!(await signOutSupabase())) {
+              showStatus(status, "Password updated. Sign out of this browser before continuing.", "error");
+              return;
+            }
+            showStatus(status, "Password updated. Sign in with your new password.", "ok");
+            global.location.replace("/auth/sign-in");
+          } catch (e) {
+            showStatus(status, friendlyAuthError(e), "error");
+          } finally {
+            password.value = ""; confirmation.value = ""; busy = false;
+          }
+        });
         return;
       }
-      if (status) status.textContent = "Sign-in could not be completed — try again.";
-      setTimeout(function () {
-        global.location.href = "/auth/sign-in";
-      }, 2500);
+      verifiedUserId = user.id;
+      routeAfterSignIn(applyUserToSession(user));
     } catch (e) {
-      if (status) status.textContent = friendlyAuthError(e);
-      setTimeout(function () {
-        global.location.href = "/auth/sign-in";
-      }, 3000);
+      invalidateIdentity();
+      if (global.SourceAPlatformSession) global.SourceAPlatformSession.clear();
+      if (form) form.hidden = true;
+      showStatus(status, friendlyAuthError(e), "error");
     }
   }
 
@@ -622,6 +723,8 @@
     bindSignUp: bindSignUp,
     afterAuth: afterAuth,
     hydratePlatformSession: hydratePlatformSession,
+    hasVerifiedSession: hasVerifiedSession,
+    verifyAccount: verifyAccount,
     signOutSupabase: signOutSupabase,
     bootSignInPage: bootSignInPage,
     bootSignUpPage: bootSignUpPage,

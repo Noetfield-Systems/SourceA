@@ -2,24 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0;url=/sourcea/forge/terminal/profile" />
   <title>Signing out… · SourceA</title>
   <meta name="robots" content="noindex" />
 </head>
 <body>
-<p>Signing out…</p>
-<script src="/sourcea/sourcea-platform-session-v1.js?v=1.5.0"></script>
-<script src="/sourcea/sourcea-platform-auth-v1.js?v=1.5.0"></script>
+<p id="sa-signout-status" role="status" aria-live="polite">Signing out…</p><p><a href="/auth/sign-out">Retry sign out</a> · <a href="/">Public home</a></p>
+<script src="/sourcea/sourcea-platform-session-v1.js?v=1.6.0"></script>
+<script src="/sourcea/sourcea-platform-auth-v1.js?v=1.6.0"></script>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   var S = window.SourceAPlatformSession;
   Promise.resolve()
     .then(function () { return window.SourceAPlatformAuth.signOutSupabase(); })
-    .then(function () {
-      if (S) {
-        try { localStorage.removeItem("sourcea-platform-session-v1"); } catch (_) {}
-      }
-      window.location.replace("/auth/sign-in");
+    .then(function (ok) {
+      if (S) S.clear();
+      if (ok) window.location.replace("/auth/sign-in");
+      else document.getElementById("sa-signout-status").textContent = "Could not verify provider sign-out. Please retry before opening your private workspace.";
     });
 });
 </script>
