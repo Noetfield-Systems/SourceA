@@ -82,8 +82,8 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Canonical Governor repository-coding offline storage qualification
-        run: node --experimental-transform-types --test cloud/workers/sourcea-executive-governor-v1/tests/repository-coding-governor.test.ts
+      - name: Canonical Governor repository-coding and proposal-only offline storage qualification
+        run: node --experimental-transform-types --test cloud/workers/sourcea-executive-governor-v1/tests/repository-coding-governor.test.ts cloud/workers/sourcea-executive-governor-v1/tests/native-coding-proposal-governor.test.ts cloud/workers/sourcea-executive-governor-v1/tests/native-proposal-central-quota-proof.test.ts
 
       - name: Governor scoped identity and n8n caller negative tests
         run: |

@@ -5,6 +5,8 @@
 
 import { DurableObject } from "cloudflare:workers";
 import {RepositoryCodingGovernor,type RepositoryCodingPolicy,type RepositoryCodingTrust} from "./repository-coding-governor.ts";
+import {NativeProposalGovernor,type NativeProposalGovernorPolicy,type NativeProposalGovernorTrust} from "./native-coding-proposal-governor.ts";
+import {verifyExistingCentralQuotaArtifact,type ExistingCentralQuotaReadPort} from "./native-proposal-central-quota-proof.ts";
 import { authorizeScopedIngress, consumeVerifiedPostNonce } from "../../shared/scoped-ingress.mjs";
 
 export interface Env {
@@ -77,6 +79,17 @@ export class ExecutiveGovernorDO extends DurableObject<Env> {
   // class's cached webpage version before connecting it.
   #repositoryCodingAuthority(policy:RepositoryCodingPolicy,trust:RepositoryCodingTrust){
     return new RepositoryCodingGovernor(this.ctx.storage,policy,trust);
+  }
+
+  // Proposal-only shares the canonical authority/version/storage. No public
+  // ingress or RPC activates it until existing owner proof ports are commissioned.
+  #nativeProposalAuthority(policy:NativeProposalGovernorPolicy,trust:Omit<NativeProposalGovernorTrust,"resolveVerifiedQuotaObservation">,quotaRead:ExistingCentralQuotaReadPort){
+    return new NativeProposalGovernor(this.ctx.storage,policy,{
+      resolveVerifiedProposalApproval:i=>trust.resolveVerifiedProposalApproval(i),
+      resolveVerifiedRunner:i=>trust.resolveVerifiedRunner(i),
+      resolveVerifiedProposalResult:i=>trust.resolveVerifiedProposalResult(i),
+      resolveVerifiedQuotaObservation:i=>verifyExistingCentralQuotaArtifact(i,quotaRead),
+    });
   }
 
   private async ensureVersion(): Promise<void> {
