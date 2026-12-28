@@ -49,6 +49,9 @@ SHORT_ALIASES: tuple[tuple[str, str], ...] = (
     ("/ai-value-governance", "/sourcea/ai-value-governance"),
     ("/enterprise-ai-control-plane", "/sourcea/enterprise-ai-control-plane"),
     ("/decision-brief", "/sourcea/decision-brief"),
+    ("/quickstart", "/docs"),
+    ("/integrations", "/docs"),
+    ("/templates", "/docs"),
 )
 
 # Contract SKU clean URLs — 200 rewrite (no 302 chain; regional + external monitors expect 200)
