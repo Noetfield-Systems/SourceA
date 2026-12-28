@@ -89,6 +89,11 @@ jobs:
         run: |
           node --test scripts/security/sourcea-scoped-ingress.test.mjs scripts/security/sourcea-graph-browser-session.test.mjs scripts/security/sourcea-graph-review-intents.test.mjs scripts/test_sourcea_account_workspace_security_v1.cjs packages/n8n-nodes-sourcea/tests/shared.test.js
 
+      - name: SourceA native loop authority and static smoke regression
+        run: |
+          node --test scripts/security/sourcea-loop-intent-review.test.mjs
+          python3 scripts/test_sourcea_loop_intent_review_v1.py
+
       - name: Ensure Graph Studio has no wildcard credential CORS
         run: |
           node --input-type=module <<'NODE'

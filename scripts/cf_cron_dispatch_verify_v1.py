@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fire dispatch/smoke once per unique job — receipt for CF cron migration verify."""
+"""Read the static dispatch smoke manifest only; never execute live jobs."""
 from __future__ import annotations
 
 import argparse
@@ -57,12 +57,15 @@ def main() -> int:
     status, smoke = _post(smoke_url, {})
     receipt = {
         "schema": "cf-cron-dispatch-verify-v1",
+        "verification": "STATIC_CONFIGURATION_ONLY",
+        "runtime_verified": False,
+        "execution_attempted": False,
         "at": _now(),
         "worker_url": base,
         "health": health,
         "smoke_status": status,
         "smoke": smoke,
-        "ok": bool(smoke.get("ok")) and status == 200,
+        "ok": bool(smoke.get("ok")) and status == 200 and smoke.get("execution_attempted") is False and smoke.get("verification") == "STATIC_CONFIGURATION_ONLY",
         "unique_jobs": smoke.get("unique_jobs"),
         "results": smoke.get("results", []),
     }
@@ -79,7 +82,7 @@ def main() -> int:
         print(f"receipt: {out}")
         print(f"ok: {receipt['ok']} · unique_jobs: {receipt.get('unique_jobs')}")
         for row in receipt.get("results", []):
-            mark = "PASS" if row.get("ok") else "FAIL"
+            mark = "STATIC PASS" if row.get("ok") else "FAIL"
             target = row.get("path") or row.get("handler")
             print(f"  {mark} {row.get('id')} ({target})")
 

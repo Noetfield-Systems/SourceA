@@ -2,7 +2,8 @@
  * CF cron dispatch table → Railway FBE + inline handlers.
  * SSOT: data/loop-specialist-cron-dispatch-v1.json (copied to dispatch-table.json before deploy).
  */
-import DISPATCH from "./dispatch-table.json";
+import DISPATCH from "./dispatch-table.json" with { type: "json" };
+import { scheduleEvidence } from "./intent-review.mjs";
 
 export function dispatchMeta() {
   return {
@@ -57,10 +58,11 @@ export async function runDueDispatch(env, handlers, { trigger = "cloudflare_cron
   const runs = [];
   for (const row of allCronRows()) {
     if (!isCronDue(row.cron, now)) continue;
-    runs.push(await runDispatchJobs(env, row.cron, handlers, { trigger }));
+    runs.push(await runDispatchJobs(env, row.cron, handlers, { trigger, now }));
   }
   return {
-    ok: runs.length > 0 && runs.every((r) => r.ok),
+    ok: runs.every((r) => r.ok),
+    state: runs.length ? "DUE_REVIEWED" : "NO_DUE_EVENT",
     schema: "loop-specialist-cron-dispatch-due-v1",
     at: now.toISOString(),
     due_count: runs.length,
@@ -68,22 +70,24 @@ export async function runDueDispatch(env, handlers, { trigger = "cloudflare_cron
   };
 }
 
-export async function runDispatchJobs(env, cron, handlers, { trigger = "cloudflare_cron" } = {}) {
+export async function runDispatchJobs(env, cron, handlers, { trigger = "cloudflare_cron", now = new Date() } = {}) {
   const row = jobsForCron(cron);
+  if (!row.jobs.length || !row.trigger_id) return {ok:false,error:"unknown_schedule",results:[]};
 
   async function runOneJob(job) {
     const started = Date.now();
     try {
+      const event = scheduleEvidence({now,triggerId:row.trigger_id,jobId:job.id});
       let result;
       if (job.kind === "handler") {
         const fn = handlers[job.handler];
         if (!fn) {
           result = { ok: false, error: "unknown_handler", handler: job.handler };
         } else {
-          result = await fn(env);
+          result = await fn(env,event);
         }
       } else if (job.kind === "railway") {
-        result = await postFbe(env, job.path, job.body || {}, { trigger });
+        result = await postFbe(env, job.path, job.body || {}, { trigger, event });
       } else {
         result = { ok: false, error: "unknown_job_kind", kind: job.kind };
       }
@@ -92,6 +96,7 @@ export async function runDispatchJobs(env, cron, handlers, { trigger = "cloudfla
         kind: job.kind,
         handler: job.handler || null,
         path: job.path || null,
+        event_key: event.event_key,
         ok: Boolean(result?.ok),
         ms: Date.now() - started,
         result,
@@ -139,41 +144,14 @@ export async function smokeAllJobs(env, handlers) {
       jobs.push({ ...job, cron: row.cron, trigger_id: row.trigger_id });
     }
   }
-  const results = [];
-  for (const job of jobs) {
-    let result;
-    if (job.kind === "handler") {
-      const fn = handlers[job.handler];
-      result = fn ? await fn(env) : { ok: false, error: "unknown_handler" };
-    } else {
-      result = await postFbe(env, job.path, { ...(job.body || {}), smoke: true }, {
-        trigger: "dispatch_smoke",
-      });
-    }
-    results.push({
-      id: job.id,
-      cron: job.cron,
-      trigger_id: job.trigger_id,
-      kind: job.kind,
-      path: job.path || null,
-      handler: job.handler || null,
-      ok: Boolean(result?.ok),
-      result,
-    });
-  }
-  return {
-    ok: results.every((r) => r.ok),
-    schema: "loop-specialist-cron-dispatch-smoke-v1",
-    at: new Date().toISOString(),
-    unique_jobs: results.length,
-    results,
-  };
+  const results=jobs.map(job=>({id:job.id,cron:job.cron,trigger_id:job.trigger_id,kind:job.kind,path:job.path||null,handler:job.handler||null,ok:job.kind==="handler"?typeof handlers[job.handler]==="function":job.kind==="railway"&&typeof job.path==="string"&&job.path.startsWith("/api/fbe/"),state:"STATIC_ONLY",execution_attempted:false}));
+  return {ok:results.every(r=>r.ok),schema:"loop-specialist-cron-dispatch-smoke-v1",verification:"STATIC_CONFIGURATION_ONLY",runtime_verified:false,execution_attempted:false,unique_jobs:results.length,results};
 }
 
-async function postFbe(env, path, body, { trigger }) {
+async function postFbe(env, path, body, { trigger, event }) {
   const base = (env.FBE_CLOUD_WORKER_URL || "").replace(/\/$/, "");
-  if (!base) {
-    return { ok: false, error: "missing_FBE_CLOUD_WORKER_URL", path };
+  if (!base || !env.FBE_INTERNAL_SECRET) {
+    return { ok: false, error: "fbe_service_transport_uncommissioned", path };
   }
   const headers = { "Content-Type": "application/json" };
   if (env.FBE_INTERNAL_SECRET) {
@@ -181,9 +159,12 @@ async function postFbe(env, path, body, { trigger }) {
   }
   const resp = await fetch(`${base}${path}`, {
     method: "POST",
+    redirect: "error",
     headers,
     body: JSON.stringify({
       ...body,
+      job_id: event.event_key,
+      idempotency_key: event.event_key,
       trigger_source: trigger || "cloudflare_cron_loop_specialist",
       execution_mode: "CLOUD_ONLY",
     }),
