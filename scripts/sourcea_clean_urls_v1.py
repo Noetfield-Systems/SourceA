@@ -17,22 +17,25 @@ SHORT_ALIASES: tuple[tuple[str, str], ...] = (
     # PR-51: touch scripts/ so required validate check runs (path filter)
     ("/start", "/sourcea/start"),
     ("/48h-mvp", "/sourcea/48h-mvp"),
-    ("/kernel", "/sourcea/"),
-    ("/kernel/", "/sourcea/"),
+    ("/kernel", "/sourcea/kernel/"),
+    ("/kernel/", "/sourcea/kernel/"),
     ("/sourcea", "/sourcea/"),
     ("/proof", "/sourcea/proof"),
     ("/platform-story", "/sourcea/platform"),
     ("/scenario", "/sourcea/scenario"),
     ("/pricing", "/sourcea/pricing"),
+    ("/pricing/", "/sourcea/pricing"),
     ("/team", "/sourcea/team"),
     ("/growth", "/sourcea/growth"),
     ("/apps", "/sourcea/app-studio"),
+    ("/apps/", "/sourcea/app-studio"),
     ("/studio", "/sourcea/app-studio"),
     ("/compare", "/sourcea/compare"),
     ("/security", "/sourcea/security"),
     ("/forge", "/sourcea/forge/"),
     ("/forge/", "/sourcea/forge/"),
     ("/forge/terminal", "/sourcea/forge/terminal"),
+    ("/forge/terminal/", "/sourcea/forge/terminal"),
     ("/forge/terminal/signin", "/sourcea/forge/terminal/signin"),
     ("/forge/terminal/signup", "/sourcea/forge/terminal/signup"),
     ("/forge/terminal/profile", "/sourcea/forge/terminal/profile"),
@@ -46,6 +49,7 @@ SHORT_ALIASES: tuple[tuple[str, str], ...] = (
     ("/learn", "/sourcea/learn"),
     ("/pulse-founder", "/sourcea/pulse-founder"),
     ("/operating-brain-install", "/sourcea/operating-brain-install"),
+    ("/operating-brain-install/", "/sourcea/operating-brain-install"),
     ("/ai-value-governance", "/sourcea/ai-value-governance"),
     ("/enterprise-ai-control-plane", "/sourcea/enterprise-ai-control-plane"),
     ("/decision-brief", "/sourcea/decision-brief"),
@@ -219,7 +223,7 @@ def is_static_asset_url(path: str) -> bool:
 def vercel_rewrites() -> list[dict[str, str]]:
     """Vercel Hobby — extensionless HTML only; never rewrite .json/.js/.css assets."""
     rows = [{"source": src, "destination": dest} for src, dest in FUNNEL_REWRITE_200]
-    rows += [{"source": src, "destination": f"{dest}.html"} for src, dest in SHORT_ALIASES]
+    rows += [{"source": src, "destination": f"{dest}index.html" if dest.endswith("/") else f"{dest}.html"} for src, dest in SHORT_ALIASES]
     # Each path segment must be extensionless — excludes /sourcea/data/*.json truth gate
     rows.append(
         {

@@ -17,13 +17,12 @@
       .replace(/>/g, "&gt;");
   }
 
-  function paintChecks(root, checks) {
+  function paintChecks(root, checks, transcript) {
     if (!root || !checks || !checks.length) return;
     root.innerHTML = checks
       .map(function (c) {
-        var ok = c.ok;
-        var mark = ok ? "PASS" : "FAIL";
-        var cls = ok ? "sa-t-ok" : "sa-t-bad";
+        var mark = window.SourceAPublicDisplay?.checkStatus(c, transcript) || "UNKNOWN";
+        var cls = mark === "PASS" ? "sa-t-ok" : mark === "FAIL" ? "sa-t-bad" : "sa-t-warn";
         var name = c.name || c.id || "check";
         var reason = c.reason || "";
         return (
@@ -73,7 +72,9 @@
 
   function paint(data, factory) {
     if (!data) return;
-    var verdict = String(data.verdict || data.boot_verdict || "UNKNOWN");
+    var verdict = String(data.verdict || "UNKNOWN");
+    var summary = window.SourceAPublicDisplay?.checkSummary(data.checks, data.terminal_transcript) || "UNKNOWN";
+    if ((data.blockers || []).length || summary.includes("FAIL") || /\b(?:CRITIC_BOOT|SOURCEA_BOOT)\s+(?:BLOCK|FAIL)\b|\bok=false\b/i.test(data.terminal_transcript || "")) verdict = "BLOCK";
     var hero = $("sa-aeg-verdict");
     if (hero) {
       hero.textContent = verdict;
@@ -87,10 +88,8 @@
     var meta = $("sa-aeg-meta");
     if (meta) {
       var parts = [];
-      if (data.hosted_at) parts.push("Synced " + String(data.hosted_at).slice(0, 19).replace("T", " UTC"));
-      if (factory && factory.valid_yes != null) {
-        parts.push("Valid YES " + factory.valid_yes + "/" + (factory.valid_yes_total || 1000));
-      }
+      if (data.hosted_at) parts.push("Saved " + String(data.hosted_at).slice(0, 19).replace("T", " UTC"));
+      parts.push(summary);
       if (data.evidence_id) parts.push(data.evidence_id);
       meta.textContent = parts.join(" · ");
     }
@@ -99,17 +98,17 @@
       var list = data.blockers || [];
       blockers.innerHTML = list.length
         ? "<ul>" + list.map(function (b) { return "<li>" + esc(b) + "</li>"; }).join("") + "</ul>"
-        : "<p>No blockers — factory boot PASS.</p>";
+        : "<p>No blockers recorded; skipped or unknown checks are not evidence of execution.</p>";
     }
     var term = $("sa-aeg-terminal");
     if (term && data.terminal_transcript) {
       term.textContent = data.terminal_transcript;
     }
-    paintChecks($("sa-aeg-checks"), data.checks);
+    paintChecks($("sa-aeg-checks"), data.checks, data.terminal_transcript);
     paintPipeline(factory);
     var sync = $("sa-aeg-sync");
     if (sync) {
-      var line = factory && factory.factory_now_line ? factory.factory_now_line : data.disclaimer || "Live from factory disk";
+      var line = "Saved proof · recorded " + String(data.hosted_at || data.at || "date unknown");
       sync.textContent = line;
     }
   }
@@ -136,7 +135,7 @@
       if (res[0]) paint(res[0], res[1]);
       else {
         var sync = $("sa-aeg-sync");
-        if (sync) sync.textContent = "Could not load aeg-live.json — run landing deploy recipe.";
+        if (sync) sync.textContent = "Could not load proof data; showing saved sample only.";
       }
     });
   }
