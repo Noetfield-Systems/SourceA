@@ -66,7 +66,7 @@ export async function validateVerifiedWorkflowPlan(p:VerifiedWorkflowPlan,expect
  if(await repositoryCodingDigest(workflowPlanBody(p))!==p.planDigest)reject("REPOSITORY_CODING_WORKFLOW_PLAN_DENIED");
  const byId=new Map<string,VerifiedWorkflowPlan["stages"][number]>(),digests=new Set<string>();let total=0;
  for(const s of p.stages){
-  if(!s||!ID.test(s.stageId)||byId.has(s.stageId)||!HEX64.test(s.requestDigest)||digests.has(s.requestDigest)||!Array.isArray(s.predecessors)||s.predecessors.length>99||new Set(s.predecessors).size!==s.predecessors.length||!s.predecessors.every(x=>ID.test(x))||!finiteMicro(s.maximumBudgetMicroUsd))reject("REPOSITORY_CODING_WORKFLOW_PLAN_DENIED");
+  if(!s||!ID.test(s.stageId)||byId.has(s.stageId)||!HEX64.test(s.requestDigest)||digests.has(s.requestDigest)||!Array.isArray(s.predecessors)||s.predecessors.length>99||new Set(s.predecessors).size!==s.predecessors.length||!s.predecessors.every((x:unknown)=>typeof x==="string"&&ID.test(x))||!finiteMicro(s.maximumBudgetMicroUsd))reject("REPOSITORY_CODING_WORKFLOW_PLAN_DENIED");
   byId.set(s.stageId,s);digests.add(s.requestDigest);total+=s.maximumBudgetMicroUsd;if(!finiteMicro(total)||total>p.budgetMicroUsd)reject("REPOSITORY_CODING_WORKFLOW_BUDGET_DENIED");
  }
  const visiting=new Set<string>(),finished=new Set<string>();
