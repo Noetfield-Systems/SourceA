@@ -46,6 +46,8 @@
 ## Pages
 
 - [Home](https://sourcea.app/): modular platform overview.
+- [Docs & Quickstart](https://sourcea.app/docs): five-minute quickstart (pip install sourcea-boot), integrations catalog with honest Live/Stack/Roadmap status, starter templates, evaluation. Aliases: /quickstart, /integrations, /templates.
+- [developer-index.json](https://sourcea.app/sourcea/data/developer-index.json): machine-readable index of developer surfaces and their status.
 - [Platform](https://sourcea.app/sourcea/platform): capabilities map.
 - [Forge](https://sourcea.app/sourcea/forge/terminal): developer workspace.
 - [Eval](https://sourcea.app/eval): run sourcea-boot yourself in five minutes.
