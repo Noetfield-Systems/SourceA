@@ -146,6 +146,8 @@ export function mapGraphBrowserRoute(request) {
     "GET /api/studio/registry": "/v1/registry",
     "GET /api/studio/blueprints/golden": "/v1/blueprints/golden",
     "POST /api/studio/blueprints/validate": "/v1/blueprints/validate",
+    "GET /api/studio/reviews": "/internal/reviews",
+    "POST /api/studio/reviews": "/internal/reviews",
   };
   const mapped = routes[request.method + " " + path];
   if (mapped) return { ok: true, mapped };

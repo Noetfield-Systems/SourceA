@@ -98,6 +98,9 @@ function App() {
   const [planHash, setPlanHash] = useState("");
   const [runGraph, setRunGraph] = useState(null);
   const [configText, setConfigText] = useState("{}");
+  const [reviews,setReviews] = useState([]);
+  const [reviewBusy,setReviewBusy] = useState(false);
+  const refreshReviews = useCallback(async()=>{const r=await api("/v1/reviews");if(r.ok)setReviews(r.body.reviews||[]);},[]);
 
   const loadGolden = useCallback(async () => {
     const r = await api("/v1/blueprints/golden");
@@ -143,8 +146,8 @@ function App() {
     api("/v1/registry").then((r) => {
       if (r.ok) setRegistry(r.body.manifests || []);
     });
-    loadGolden();
-  }, [loadGolden]);
+    loadGolden(); refreshReviews();
+  }, [loadGolden,refreshReviews]);
 
   const onConnect = useCallback(
     (connection) =>
@@ -203,6 +206,14 @@ function App() {
   // A valid Access session can inspect/validate a plan, but cannot approve
   // a publish or Runway side effect. The Governor/permit path is still HOLD.
   const gatedPublishing = "Publish and Run require an independently issued Governor action permit.";
+  const saveReview = async()=>{
+    if(!planHash||reviewBusy)return;
+    setReviewBusy(true);
+    try {const r=await api("/v1/reviews",{method:"POST",body:JSON.stringify({graph:graphFromFlow(nodes,edges,meta),reviewed_plan_hash:planHash})});
+      setStatus(r.ok?"Review saved · no execution permit or lease": "Review rejected · "+(r.body.error||r.status));
+      if(r.ok)await refreshReviews();
+    } finally {setReviewBusy(false);}
+  };
 
   const selectedManifest = useMemo(
     () => registry.find((m) => m.node_kind === selected?.data?.kind),
@@ -292,6 +303,7 @@ function App() {
               : null,
           )
         : h("p", { style: { color: "#8b9aab", fontSize: "0.85rem" } }, "Select a node"),
+      h("section", {className:"review-intents"},h("h2",null,"Owner reviews"),h("p",null,"Review records are not native tasks or running agents."),h("button",{type:"button",onClick:refreshReviews},"Refresh evidence"),...reviews.map(row=>h("article",{key:row.review_id},h("strong",null,row.blueprint_id+" · "+row.state),h("p",null,row.plan_hash.slice(0,18)+"… · "+row.node_count+" nodes"),h("p",null,"WorkPacket: not issued · Permit: not issued · Lease: none · Receipt: none"),h("p",null,row.next_action)))),
       runGraph
         ? h(
             "div",
@@ -312,6 +324,7 @@ function App() {
       { className: "toolbar" },
       h("button", { type: "button", onClick: loadGolden }, "Load golden"),
       h("button", { type: "button", onClick: validate }, "Validate"),
+      h("button",{type:"button",onClick:saveReview,disabled:!planHash||reviewBusy},"Save for owner review"),
       h("button", {
         type: "button", className: "primary", disabled: true,
         title: gatedPublishing, "aria-label": "Publish disabled: Governor permit required",

@@ -4,6 +4,7 @@
  */
 
 import { DurableObject } from "cloudflare:workers";
+import { graphReviewRequest } from "./review-intents.mjs";
 import { authorizeScopedIngress, signServiceRequest } from "../../shared/scoped-ingress.mjs";
 import {
   authorizeGraphBrowserSession, mapGraphBrowserRoute, browserRequestAllowed,
@@ -86,6 +87,10 @@ export class GraphStudioCoordinatorDO extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    if (path === "/internal/reviews" && url.hostname === "graph-internal") {
+      return graphReviewRequest(request, this.ctx.storage, compileBlueprint);
+    }
 
     if (request.method === "GET" && path === "/health") {
       return Response.json({
@@ -350,7 +355,7 @@ export default {
       if (url.pathname === "/api/studio/session") {
         return new Response(JSON.stringify({
           ok: true, session: "cloudflare_access_verified",
-          policy: "GRAPH_READ_AND_VALIDATE_ONLY", can_publish: false, can_run: false,
+          policy: "GRAPH_READ_VALIDATE_AND_REVIEW_ONLY", can_publish: false, can_run: false, can_review: true,
         }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
       }
       const scope = await browserRequestAllowed(request, route);
@@ -362,7 +367,8 @@ export default {
       const input = request.method === "POST" ? await request.clone().arrayBuffer() : undefined;
       const internal = new Request("https://graph-internal" + scope.mapped, {
         method: request.method,
-        ...(input ? { body: input, headers: { "content-type": "application/json" } } : {}),
+        ...(input ? { body: input } : {}),
+        headers: { "content-type": "application/json", "X-SourceA-Verified-Subject": identity.subject },
       });
       const response = await stub.fetch(internal);
       const headers = new Headers(response.headers);
