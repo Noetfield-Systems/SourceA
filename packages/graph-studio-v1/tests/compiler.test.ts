@@ -148,7 +148,8 @@ test("executePinnedPlan invokes mesh after hash assert", async () => {
     "grun_1",
   );
   assert.equal(rg.plan_hash, compiled.plan.plan_hash);
-  assert.ok(rg.nodes.every((n) => n.status === "PASSED"));
+  assert.ok(rg.nodes.every((n) => n.status === "PENDING"));
+  assert.deepEqual(rg.child_runs, []); // Admission is not independent execution evidence.
 });
 
 test("missing plan_hash rejects execute", async () => {

@@ -4,6 +4,7 @@
  */
 
 import { DurableObject } from "cloudflare:workers";
+import {RepositoryCodingGovernor,type RepositoryCodingPolicy,type RepositoryCodingTrust} from "./repository-coding-governor.ts";
 import { authorizeScopedIngress, consumeVerifiedPostNonce } from "../../shared/scoped-ingress.mjs";
 
 export interface Env {
@@ -69,6 +70,14 @@ async function supabaseUpsert(
 export class ExecutiveGovernorDO extends DurableObject<Env> {
   private version = 1;
   private primed = false;
+
+  // Repository coding remains source-only: no ingress path, RPC, configuration
+  // or caller can activate it. A future owner-approved internal route must
+  // supply the verified canonical policy/trust ports and reconcile this
+  // class's cached webpage version before connecting it.
+  #repositoryCodingAuthority(policy:RepositoryCodingPolicy,trust:RepositoryCodingTrust){
+    return new RepositoryCodingGovernor(this.ctx.storage,policy,trust);
+  }
 
   private async ensureVersion(): Promise<void> {
     if (this.primed) return;

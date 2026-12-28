@@ -4,7 +4,7 @@
 LAW (permanent): Verify = raw HTTPS fetch of the PUBLIC hostname from outside.
 Local dist verification is INVALID as a PASS source.
 
-Checks live HTML assets + optional Playwright flow with local session.
+Checks live HTML assets + optional Playwright public guest boundary (no fabricated provider session).
 Receipt: ~/.sina/forge-terminal-platform-pages-e2e-receipt-v1.json
 """
 from __future__ import annotations
@@ -29,11 +29,11 @@ PUBLIC_VERIFY_LAW = (
 PAGES = {
     "signin": {
         "path": "/sourcea/forge/terminal/signin",
-        "must": ["Sign in to Forge Terminal", "sa-ft-local-start", "sa-po-magic-link", "sourcea-platform-auth-v1.js?v=1.4.0"],
+        "must": ["Sign in to Forge Terminal", "sa-ft-local-start", "sa-po-magic-link", "sourcea-platform-auth-v1.js?v=1.6.0"],
     },
     "signup": {
         "path": "/sourcea/forge/terminal/signup",
-        "must": ["Create your Forge Terminal account", "bootSignUpPage", "sourcea-platform-auth-v1.js?v=1.4.0"],
+        "must": ["Create your Forge Terminal account", "bootSignUpPage", "sourcea-platform-auth-v1.js?v=1.6.0"],
     },
     "profile": {
         "path": "/sourcea/forge/terminal/profile",
@@ -41,7 +41,7 @@ PAGES = {
     },
     "workspace": {
         "path": "/sourcea/forge/terminal/workspace",
-        "must": ["Living chat", "sa-ws-thread", "sourcea-platform-workspace-v1.js?v=1.4.0"],
+        "must": ["Living chat", "sa-ws-thread", "sourcea-platform-workspace-v1.js?v=1.6.0"],
     },
     "demo": {
         "path": "/sourcea/forge/terminal",
@@ -148,34 +148,25 @@ def playwright_flow() -> dict:
 
             page.goto(BASE + "/sourcea/forge/terminal/profile", wait_until="domcontentloaded")
             page.wait_for_timeout(1200)
-            on_signin = "signin" in page.url
+            on_signin = "/auth/sign-in" in page.url or "/signin" in page.url
             steps.append({"step": "profile_without_session_redirects_signin", "ok": on_signin, "url": page.url})
             ok = ok and on_signin
 
             page.goto(BASE + "/sourcea/forge/terminal/signin", wait_until="domcontentloaded")
-            page.fill("#sa-ft-local-name", "E2E Founder")
-            page.fill("#sa-ft-local-email", "e2e-founder@sourcea.test")
             page.click("#sa-ft-local-start")
             page.wait_for_timeout(1500)
-            on_profile = "profile" in page.url
-            steps.append({"step": "local_start_to_profile", "ok": on_profile, "url": page.url})
-            ok = ok and on_profile
+            guest = page.url.rstrip("/") == BASE + "/sourcea/forge/terminal"
+            steps.append({"step": "guest_only_public_demo", "ok": guest, "url": page.url})
+            ok = ok and guest
 
-            if on_profile:
-                page.fill("#sa-po-project", "E2E Proof Engine")
-                page.fill("#sa-po-org", "SourceA Test Agency")
-                page.fill("#sa-po-goal", "Verify forge terminal workspace flow")
-                page.click('button[type="submit"]')
-                page.wait_for_timeout(1500)
-                on_workspace = "workspace" in page.url
-                steps.append({"step": "profile_submit_to_workspace", "ok": on_workspace, "url": page.url})
-                ok = ok and on_workspace
-
-            if on_workspace:
-                page.wait_for_selector("#sa-ws-thread", timeout=8000)
-                has_chat = page.locator("#sa-ws-send").is_visible()
-                steps.append({"step": "workspace_chat_visible", "ok": has_chat, "url": page.url})
-                ok = ok and has_chat
+            page.goto(BASE + "/sourcea/forge/terminal/workspace", wait_until="domcontentloaded")
+            page.wait_for_timeout(1200)
+            guarded = "/auth/sign-in" in page.url or "/signin" in page.url
+            steps.append({"step": "guest_denied_private_workspace", "ok": guarded, "url": page.url})
+            ok = ok and guarded
+            # Actual Google/GitHub/password-provider acceptance needs a separate
+            # authorized account fixture; do not claim it from guest access.
+            steps.append({"step": "provider_authenticated_workspace", "ok": False, "status": "NOT_TESTED"})
 
             browser.close()
     except Exception as exc:

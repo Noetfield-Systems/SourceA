@@ -65,8 +65,12 @@ test("pinned Cloudflare Access session enables read-only BFF without service key
   assert.equal(mapGraphBrowserRoute(sessionReq(jwt)).mapped, "/v1/registry");
   assert.equal(mapGraphBrowserRoute(sessionReq(jwt, "/api/studio/blueprints/golden")).mapped,
     "/v1/blueprints/golden");
-  assert.equal(mapGraphBrowserRoute(sessionReq(jwt, "/api/studio/runs/grun_safe-id")).mapped,
-    "/v1/runs/grun_safe-id");
+  const run = mapGraphBrowserRoute(sessionReq(jwt, "/api/studio/runs/grun_safe-id"));
+  assert.equal(run.status,403);
+  assert.equal(run.reason,"independent_run_owner_binding_required");
+  const reviewId="review_"+"a".repeat(64);
+  assert.equal(mapGraphBrowserRoute(sessionReq(jwt,"/api/studio/reviews/"+reviewId)).mapped,
+    "/internal/reviews/"+reviewId);
 });
 
 test("unsigned, unconfigured, expired, wrong issuer/audience/email and wrong key deny", async () => {

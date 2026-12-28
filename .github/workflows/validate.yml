@@ -82,9 +82,17 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Canonical Governor repository-coding offline storage qualification
+        run: node --experimental-transform-types --test cloud/workers/sourcea-executive-governor-v1/tests/repository-coding-governor.test.ts
+
       - name: Governor scoped identity and n8n caller negative tests
         run: |
-          node --test scripts/security/sourcea-scoped-ingress.test.mjs scripts/security/sourcea-graph-browser-session.test.mjs packages/n8n-nodes-sourcea/tests/shared.test.js
+          node --test scripts/security/sourcea-scoped-ingress.test.mjs scripts/security/sourcea-graph-browser-session.test.mjs scripts/security/sourcea-graph-review-intents.test.mjs scripts/test_sourcea_account_workspace_security_v1.cjs packages/n8n-nodes-sourcea/tests/shared.test.js
+
+      - name: SourceA native loop authority and static smoke regression
+        run: |
+          node --test scripts/security/sourcea-loop-intent-review.test.mjs
+          python3 scripts/test_sourcea_loop_intent_review_v1.py
 
       - name: Ensure Graph Studio has no wildcard credential CORS
         run: |
@@ -129,7 +137,9 @@ jobs:
         run: python3 scripts/validate_locked_definitions_anatomy_v1.py --json
 
       - name: Trigger registry sweep
-        run: python3 scripts/sandbox_health_sweep_v1.py --json
+        run: |
+          python3 scripts/test_sourcea_trigger_registry_multifile_v1.py
+          python3 scripts/sandbox_health_sweep_v1.py --json
 
       - name: GHA improvement_queue wiring
         run: bash scripts/validate-gha-improvement-queue-v1.sh

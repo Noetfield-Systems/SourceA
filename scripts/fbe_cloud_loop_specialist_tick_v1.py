@@ -16,9 +16,24 @@ def _now() -> str:
 
 
 def run_cloud_loop_tick(body: dict[str, Any]) -> dict[str, Any]:
+    # Transport authentication and a boolean flag do not confer Founder
+    # authority. This legacy route has no owner permit resolver. Do not
+    # fabricate approval from a cron string, source snapshot, or raw JSON.
     founder_message = str(body.get("founder_message") or "")
     draft = str(body.get("draft") or body.get("text") or founder_message)
-    dispatch = bool(body.get("dispatch"))
+    dispatch = body.get("dispatch") is not False
+    tenant = body.get("tenant") or body.get("tenant_id") or "sourcea"
+    trigger = str(body.get("trigger_source") or "")
+    if dispatch or tenant != "sourcea" or trigger == "cloudflare_cron_loop_specialist" or not founder_message.strip() or not draft.strip() or len(founder_message) > 4000 or len(draft) > 12000:
+        return {
+            "schema": "loop-specialist-cloud-tick-receipt-v1",
+            "ok": False, "execution_plane": "headless_cloud",
+            "execution_authority": False, "execution_attempted": False,
+            "tick_decision": "blocked_owner_intent",
+            "block_reasons": ["owner_intent_and_governor_permit_uncommissioned"],
+            "next_founder_action": "Resolve authenticated owner intent and canonical WorkPacket permit. Do not change goals.",
+            "dispatch": {"skipped": True},
+        }
     snap = body.get("system_snapshot") if isinstance(body.get("system_snapshot"), dict) else {}
 
     from fbe_comprehension_bay_v1 import run_comprehension_bay  # noqa: WPS433
@@ -36,18 +51,6 @@ def run_cloud_loop_tick(body: dict[str, Any]) -> dict[str, Any]:
     if not comp.get("ok"):
         tick_decision = "compose_blocked"
         block_reasons.append("comprehension_blocked")
-    elif dispatch:
-        from fbe_run_bay_v1 import run_bay_job  # noqa: WPS433
-
-        dispatch_result = run_bay_job(
-            bay_slug=str(body.get("bay_slug") or "noetfield-freemium-bay"),
-            template_id=str(body.get("factory_id") or "noetfield-freemium-factory-v1"),
-            tenant=str(body.get("tenant") or "sourcea"),
-            work_order_id=str(body.get("work_order_id") or uuid.uuid4()),
-        )
-        tick_decision = "dispatch_done" if dispatch_result.get("ok") else "compose_blocked"
-        if not dispatch_result.get("ok"):
-            block_reasons.append("bay_dispatch_failed")
     else:
         tick_decision = "cloud_comprehend"
 
@@ -63,7 +66,7 @@ def run_cloud_loop_tick(body: dict[str, Any]) -> dict[str, Any]:
 
     return {
         "schema": "loop-specialist-cloud-tick-receipt-v1",
-        "ok": tick_decision in ("observe_only", "cloud_comprehend", "dispatch_done"),
+        "ok": tick_decision in ("observe_only", "cloud_comprehend"),
         "at": _now(),
         "execution_plane": "headless_cloud",
         "execution_authority": False,

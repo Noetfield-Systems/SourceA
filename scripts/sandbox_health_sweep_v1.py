@@ -244,12 +244,22 @@ def _probe_registry_entry(entry: dict[str, Any]) -> dict[str, Any]:
     if probe_type == "piggyback_hook":
         expects = probe.get("expects") if isinstance(probe.get("expects"), list) else []
         missing = [e for e in expects if e not in text]
+        also_rel = str(probe.get("also_path") or "")
+        also_expects = probe.get("also_expects") if isinstance(probe.get("also_expects"), list) else []
+        if also_rel or also_expects:
+            also_path = ROOT / also_rel
+            if not also_rel or not also_expects or not also_path.is_file():
+                missing.append("also_path_or_expects_missing")
+            else:
+                also_text = also_path.read_text(encoding="utf-8", errors="replace")
+                missing.extend(f"{also_rel}:{e}" for e in also_expects if e not in also_text)
         ok = not missing
         return {
             "trigger_id": trigger_id,
             "ok": ok,
             "path": rel_path,
             "expects": expects,
+            **({"also_path": also_rel, "also_expects": also_expects} if also_rel or also_expects else {}),
             "reason": None if ok else f"missing_hooks:{','.join(missing)}",
         }
     if probe_type == "session_gate_hook":

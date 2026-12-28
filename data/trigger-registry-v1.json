@@ -384,10 +384,18 @@
       "parent_trigger_id": "SA-T-loop-specialist",
       "live_probe": {
         "type": "piggyback_hook",
-        "path": "cloud/workers/loop-specialist-tick-v1/src/index.js",
+        "path": "cloud/workers/loop-specialist-tick-v1/src/dispatch.js",
         "expects": [
           "postFbe",
-          "gmail-sweep"
+          "runDispatchJobs",
+          "job.kind === \"railway\""
+        ],
+        "also_path": "cloud/workers/loop-specialist-tick-v1/src/dispatch-table.json",
+        "also_expects": [
+          "/api/fbe/gmail-sweep/v1",
+          "/api/fbe/signal-factory/triage/v1",
+          "/api/fbe/kaizen/nightly/v1",
+          "/api/fbe/ops/heartbeat/v1"
         ]
       }
     },

@@ -4,6 +4,7 @@
  */
 
 import { DurableObject } from "cloudflare:workers";
+import { graphReviewRequest, graphFounderReviewRead } from "./review-intents.mjs";
 import { authorizeScopedIngress, signServiceRequest } from "../../shared/scoped-ingress.mjs";
 import {
   authorizeGraphBrowserSession, mapGraphBrowserRoute, browserRequestAllowed,
@@ -86,6 +87,13 @@ export class GraphStudioCoordinatorDO extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    if ((path === "/internal/reviews" || path.startsWith("/internal/reviews/")) && url.hostname === "graph-internal") {
+      return graphReviewRequest(request, this.ctx.storage, compileBlueprint);
+    }
+    if (path.startsWith("/internal/founder-reviews/") && url.hostname === "graph-internal") {
+      return graphFounderReviewRead(request, this.ctx.storage);
+    }
 
     if (request.method === "GET" && path === "/health") {
       return Response.json({
@@ -350,7 +358,7 @@ export default {
       if (url.pathname === "/api/studio/session") {
         return new Response(JSON.stringify({
           ok: true, session: "cloudflare_access_verified",
-          policy: "GRAPH_READ_AND_VALIDATE_ONLY", can_publish: false, can_run: false,
+          policy: "GRAPH_READ_VALIDATE_AND_REVIEW_ONLY", can_publish: false, can_run: false, can_review: true,
         }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
       }
       const scope = await browserRequestAllowed(request, route);
@@ -362,7 +370,8 @@ export default {
       const input = request.method === "POST" ? await request.clone().arrayBuffer() : undefined;
       const internal = new Request("https://graph-internal" + scope.mapped, {
         method: request.method,
-        ...(input ? { body: input, headers: { "content-type": "application/json" } } : {}),
+        ...(input ? { body: input } : {}),
+        headers: { "content-type": "application/json", "X-SourceA-Verified-Subject": identity.subject },
       });
       const response = await stub.fetch(internal);
       const headers = new Headers(response.headers);
@@ -380,6 +389,17 @@ export default {
       const verified = await authorizeScopedIngress(request, env, "graph");
       if (!verified.ok) {
         return cors(Response.json({ error: verified.reason }, { status: verified.status }), request, env);
+      }
+      if (verified.claims.scope === "graph.review.read") {
+        // Exact existing Founder service identity can read one reviewed
+        // digest. It receives no run lease, permit or new execution path.
+        const id=env.GRAPH_STUDIO.idFromName("graph-studio-v1");
+        const stub=env.GRAPH_STUDIO.get(id);
+        const internal=new Request("https://graph-internal"+url.pathname.replace("/v1/reviews/","/internal/founder-reviews/"),{
+          method:"GET",headers:{"X-SourceA-Verified-Caller":verified.claims.caller,
+                                "X-SourceA-Verified-Org":verified.claims.org}
+        });
+        return stub.fetch(internal);
       }
       // A signed browser-side API call is intentionally unsupported:
       // callers must use a trusted service-side signer, never expose keys to JS.

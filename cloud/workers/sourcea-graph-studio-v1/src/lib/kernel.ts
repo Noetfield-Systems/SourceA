@@ -535,8 +535,8 @@ export function projectRunGraph(
   child_runs: Array<{ child_id: string; parent_node_id: string; status: string }>;
 } {
   const sorted = [...plan.nodes].sort((a, b) => a.order - b.order);
-  const allPassed = mesh?.terminal === "ACCEPTED";
-  const failed = Boolean(mesh?.terminal && mesh.terminal !== "ACCEPTED");
+  // Governor ACCEPTED means admission only; this snapshot lacks per-node evidence.
+  // Do not infer execution, verification, success or failure from an admission.
   return {
     run_id: graphRunId,
     plan_hash: plan.plan_hash,
@@ -545,7 +545,7 @@ export function projectRunGraph(
     nodes: sorted.map((n) => ({
       id: n.id,
       node_kind: n.node_kind,
-      status: (allPassed ? "PASSED" : failed ? "FAILED" : mesh ? "RUNNING" : "PENDING") as NodeRunStatus,
+      status: "PENDING" as NodeRunStatus,
     })),
     child_runs: [],
   };

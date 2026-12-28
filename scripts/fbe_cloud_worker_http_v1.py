@@ -663,6 +663,17 @@ class FbeWorkerHandler(BaseHTTPRequestHandler):
             code, row = handle_post(body if isinstance(body, dict) else {})
             _json_response(self, code, row)
             return
+        # Existing specialist/ops ingress must never be open when its
+        # configured service secret is absent. This transport gate is not
+        # Founder intent authorization; legacy dispatch remains separately held.
+        if path == "/api/fbe/loop-specialist/tick/v1":
+            secret = os.environ.get("FBE_INTERNAL_SECRET", "").strip()
+            if not secret:
+                _json_response(self, 503, {"ok": False, "error": "specialist_transport_uncommissioned"})
+                return
+            if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {secret}"):
+                _json_response(self, 403, {"ok": False, "error": "specialist_transport_denied"})
+                return
         if not _auth_ok(self):
             _json_response(self, 401, {"ok": False, "error": "unauthorized"})
             return

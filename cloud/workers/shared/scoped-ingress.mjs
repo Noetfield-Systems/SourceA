@@ -27,7 +27,7 @@ const CALLER_PERMISSIONS = Object.freeze({
   }),
   "founder-os": Object.freeze({
     governor: Object.freeze(["governor.run.create", "governor.run.read"]),
-    graph: Object.freeze(["graph.registry.read", "graph.blueprint.read"]),
+    graph: Object.freeze(["graph.registry.read", "graph.blueprint.read", "graph.review.read"]),
   }),
 });
 // Org allowlists are required configuration, never inferred from a valid HMAC.
@@ -51,6 +51,7 @@ const ALLOWED = Object.freeze({
     "POST /v1/blueprints/publish": "graph.blueprint.publish",
     "POST /v1/runs": "graph.run.create",
     "GET /v1/runs/": "graph.run.read",
+    "GET /v1/reviews/": "graph.review.read",
   }),
 });
 
@@ -70,6 +71,7 @@ function scopeFor(audience, method, path) {
     for (const [key, scope] of Object.entries(policies)) {
       if (key.endsWith("/") && (method + " " + path).startsWith(key) &&
           path.length > key.slice(method.length + 1).length) {
+        if (scope === "graph.review.read" && !/^\/v1\/reviews\/review_[a-f0-9]{64}$/.test(path)) return null;
         return scope;
       }
     }
