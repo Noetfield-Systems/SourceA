@@ -202,6 +202,9 @@ def _provenance_check(packet: dict) -> tuple[bool, list[str]]:
     if not declared_required.issubset(set(steps)):
         missing = sorted(declared_required - set(steps))
         errors.append("producer_steps_incomplete:" + ",".join(missing))
+    extraneous = sorted(set(steps) - declared_required)
+    if extraneous:
+        errors.append("producer_steps_unbound:" + ",".join(extraneous))
     return not errors, errors
 
 
