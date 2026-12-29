@@ -1,4 +1,4 @@
-# SourceA pre-LLM D4/D5/D6 — local conformance build (NOT pushed)
+# SourceA pre-LLM conformance build — D4/D5/D6 + D3/D10 (Mode A, Draft PR #148)
 
 Built 2026-12-29 as read-only-verification follow-up. **SourceA main already
 contains D1–D16 code** under `scripts/pre_llm/` (verified via GitHub API), so
@@ -39,8 +39,32 @@ deterministic, credential-free, network-free conformance implementation of:
 ## Run tests
 
 ```bash
-cd ~/workspace/g0-fanout/sourcea
+cd scripts/pre_llm/conformance
 python3 -m unittest discover -s tests -v
 ```
 
 No LLM, no credentials, no network, no writes outside the test temp dirs.
+
+## Extension: D3 + D10 + D5 opt-in fix (Lane B)
+
+- **D3 Dependency Graph** — `pre_llm/dependency_graph/` — deterministic
+  (sorted/de-duplicated, SHA-256 `graph_hash`) module/file/call graph +
+  impact validation feeding packet `dependencies.impact_ready` (§4.4).
+  Unknown impact target fails closed (main returned `ok` + empty).
+- **D10 Semantic Planning** — `pre_llm/planning_engine/` — deterministic
+  plan graph (SHA-256 `plan_hash`) + fail-closed validation (duplicate
+  ids, dangling/cyclic edges, orphan steps, missing goal/evidence,
+  validate-step for mutating goals) feeding packet `plan.graph.nodes`
+  (§4.6). Invalid/fallback-only plans emit **no nodes**, so the
+  nine-check gate blocks the model call (main's fallback node alone
+  satisfied `bool(plan.graph.nodes)`).
+- **D5 defect fix (real module)** —
+  `scripts/pre_llm/vector_retrieval/embedding_provider.py`: external
+  embeddings are now opt-in only (`EMBEDDING_PROVIDER=voyage|openai`
+  + matching env key; `~/.sina/secrets.env` read only with
+  `SOURCEA_EMBEDDING_VAULT_OPT_IN=1`). Default import/embed touches
+  neither secret files nor network, even if keys exist.
+- Tests: `tests/test_d3_d10_gate.py`, `tests/test_d5_embedding_optin.py`
+  (determinism, D4 ambiguity, impact, plan validation, missing-input
+  gate denial, D5 no-secret/no-network proof). D4 is not duplicated;
+  it is exercised as the D10 input / ambiguity receipt.
