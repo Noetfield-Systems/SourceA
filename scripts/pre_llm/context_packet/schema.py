@@ -332,7 +332,13 @@ def hydrate_from_disk_substrate(packet: dict) -> dict:
                     out.setdefault("retrieval", {})
                     existing = out["retrieval"].get("chunks") or []
                     out["retrieval"]["chunks"] = existing + feed
-                    out["retrieval"]["producer"] = "D5,D6"
+                    producers = {
+                        part.strip()
+                        for part in (out["retrieval"].get("producer") or "").split(",")
+                        if part.strip()
+                    }
+                    producers.add("D6")
+                    out["retrieval"]["producer"] = ",".join(sorted(producers))
         except Exception as exc:
             out.setdefault("provenance", {})["d6_hydrate_error"] = str(exc)
         try:
@@ -351,9 +357,13 @@ def hydrate_from_disk_substrate(packet: dict) -> dict:
                     for q in (d7.get("queries") or [])[:12]
                 ]
                 out["retrieval"]["retrieval_plan"] = d7.get("retrieval_plan")
-                producers = out["retrieval"].get("producer") or "D5"
-                if "D7" not in producers:
-                    out["retrieval"]["producer"] = f"{producers},D7" if producers else "D7"
+                producers = {
+                    part.strip()
+                    for part in (out["retrieval"].get("producer") or "").split(",")
+                    if part.strip()
+                }
+                producers.add("D7")
+                out["retrieval"]["producer"] = ",".join(sorted(producers))
         except Exception as exc:
             out.setdefault("provenance", {})["d7_hydrate_error"] = str(exc)
         try:
