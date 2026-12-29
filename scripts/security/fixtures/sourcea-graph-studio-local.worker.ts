@@ -7,7 +7,7 @@ export {GraphStudioCoordinatorDO};
 export default {
  async fetch(request:Request,env:{ASSETS:Fetcher;GRAPH_STUDIO:DurableObjectNamespace}){
    const path=new URL(request.url).pathname;
-   if(path==="/fixture-health")return Response.json({status:"local-fixture-only"});
+   if(path==="/fixture-health"||path==="/health")return Response.json({status:"local-fixture-only"});
    if(!path.startsWith("/api/studio/"))return env.ASSETS.fetch(request);
    const subject=(request.headers.get("cookie")||"").match(/(?:^|;\s*)sourcea_graph_fixture=(owner-a|owner-b)(?:;|$)/)?.[1];
    if(!subject)return Response.json({error:"fixture_owner_required"},{status:401});

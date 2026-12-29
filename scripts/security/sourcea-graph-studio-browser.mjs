@@ -24,7 +24,9 @@ await copyFile(join(prefix,"node_modules/@xyflow/react/dist/style.css"),join(ass
 const config=join(tmp,"wrangler.jsonc");
 await writeFile(config,JSON.stringify({name:"sourcea-graph-studio-local-fixture",main:join(root,"scripts/security/fixtures/sourcea-graph-studio-local.worker.ts"),
  compatibility_date:"2024-11-01",compatibility_flags:["nodejs_compat"],workers_dev:false,
- assets:{directory:assets,binding:"ASSETS",not_found_handling:"single-page-application",run_worker_first:["/api/studio/*","/fixture-health"]},
+ // Actual baseline fixture returned SPA 200 for /api/studio/drafts.
+ // Preserve existing /v1/* and /health; add only the owner source-declared API path.
+ assets:{directory:assets,binding:"ASSETS",not_found_handling:"single-page-application",run_worker_first:["/api/studio/*","/v1/*","/health"]},
  durable_objects:{bindings:[{name:"GRAPH_STUDIO",class_name:"GraphStudioCoordinatorDO"}]},
  migrations:[{tag:"v1",new_sqlite_classes:["GraphStudioCoordinatorDO"]}]}));
 async function start(){
@@ -35,7 +37,7 @@ async function start(){
  const end=Date.now()+90000;
  while(Date.now()<end){
   if(worker.exitCode!==null)throw Error("local worker exited "+output);
-  try{const r=await fetch(origin+"/fixture-health",{signal:AbortSignal.timeout(1000)});if(r.ok&&(await r.json()).status==="local-fixture-only")return}catch{}
+  try{const r=await fetch(origin+"/health",{signal:AbortSignal.timeout(1000)});if(r.ok&&(await r.json()).status==="local-fixture-only")return}catch{}
   await new Promise(r=>setTimeout(r,250));
  }
  throw Error("local worker startup timeout "+output);
@@ -62,7 +64,11 @@ async function save(page){
  const r=await resp;return {status:r.status(),body:await r.json()};
 }
 try{
- await start();browser=await chromium.launch({headless:true});
+ await start();
+ const unauth=await fetch(origin+"/api/studio/drafts",{headers:{"accept":"application/json"}});
+ assert.equal(unauth.status,401,"unmatched programmatic API path accidentally served SPA");
+ assert.equal((await unauth.json()).error,"fixture_owner_required");
+ browser=await chromium.launch({headless:true});
  const a=await context("owner-a"),page=await a.newPage();
  await page.goto(origin);await waitText(page,"Loaded golden workflow");
  assert.ok(await page.locator('[data-handleid="event"]').count()>0,"actual named React Flow handles absent");
