@@ -24,7 +24,9 @@ await copyFile(join(prefix,"node_modules/@xyflow/react/dist/style.css"),join(ass
 const config=join(tmp,"wrangler.jsonc");
 await writeFile(config,JSON.stringify({name:"sourcea-graph-studio-local-fixture",main:join(root,"scripts/security/fixtures/sourcea-graph-studio-local.worker.ts"),
  compatibility_date:"2024-11-01",compatibility_flags:["nodejs_compat"],workers_dev:false,
- assets:{directory:assets,binding:"ASSETS",not_found_handling:"single-page-application",run_worker_first:["/api/studio/*","/fixture-health"]},
+ // Match independently observed existing production asset-first routing exactly.
+ // Programmatic unmatched /api/studio requests must still reach the BFF; navigation is not an API request.
+ assets:{directory:assets,binding:"ASSETS",not_found_handling:"single-page-application",run_worker_first:["/v1/*","/health"]},
  durable_objects:{bindings:[{name:"GRAPH_STUDIO",class_name:"GraphStudioCoordinatorDO"}]},
  migrations:[{tag:"v1",new_sqlite_classes:["GraphStudioCoordinatorDO"]}]}));
 async function start(){
@@ -62,7 +64,11 @@ async function save(page){
  const r=await resp;return {status:r.status(),body:await r.json()};
 }
 try{
- await start();browser=await chromium.launch({headless:true});
+ await start();
+ const unauth=await fetch(origin+"/api/studio/drafts",{headers:{"accept":"application/json"}});
+ assert.equal(unauth.status,401,"unmatched programmatic API path accidentally served SPA");
+ assert.equal((await unauth.json()).error,"fixture_owner_required");
+ browser=await chromium.launch({headless:true});
  const a=await context("owner-a"),page=await a.newPage();
  await page.goto(origin);await waitText(page,"Loaded golden workflow");
  assert.ok(await page.locator('[data-handleid="event"]').count()>0,"actual named React Flow handles absent");
