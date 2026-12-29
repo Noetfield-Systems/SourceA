@@ -15,6 +15,7 @@ class AuditHTML(HTMLParser):
         self.links=[]
         self.errors=[]
         self.meta={}
+        self.forge_role_conflicts=[]
     def handle_starttag(self, tag, attrs):
         a=dict(attrs)
         self.tags.append(tag)
@@ -24,6 +25,7 @@ class AuditHTML(HTMLParser):
         if tag=="a":
             if not a.get("href"):self.errors.append("anchor with no href")
             self.links.append(a.get("href",""))
+            if "data-sa-proof-cta" in a and a.get("href","").rstrip("/") in {"/sourcea/forge/terminal","/forge/terminal"}:self.forge_role_conflicts.append(a.get("href",""))
         if tag in {"meta","link"}:
             key=a.get("name") or a.get("property") or a.get("rel")
             if key:self.meta[key]=a.get("content") or a.get("href","")
@@ -62,6 +64,19 @@ def main():
     need(all(hero.get(k) and hero[k] in legacy for k in ("h1_line1","h1_accent","lead")),"legacy homepage fallback matches canonical hero")
     need(legacy.count('data-sa-forge-cta href="/sourcea/forge/terminal"')==2 and 'data-sa-proof-cta href="/sourcea/forge/terminal"' not in legacy,"legacy homepage Forge navigation remains direct")
     need("sa-app-studio-teaser" in home,"full App Studio teaser section is present")
+    # All published source HTML must preserve direct Forge role. A proof
+    # marker on a Forge destination is rewritten by the shared CTA script.
+    for source_page in sorted(GREEN.rglob("*.html")):
+        if any(part in {"dist",".vercel","reference","node_modules","__pycache__"} for part in source_page.relative_to(GREEN).parts):continue
+        page_audit=AuditHTML();page_audit.feed(source_page.read_text())
+        need(not page_audit.forge_role_conflicts,f"Forge navigation incorrectly marked proof: {source_page.relative_to(GREEN)}")
+    docs=(GREEN/"docs.html").read_text()
+    need(docs.count('href="/auth/sign-in">Sign in')==2,"developer docs desktop/mobile sign-in is direct")
+    from upgrade_sourcea_site_pages_v1 import REPLACEMENTS
+    for route in ("/forge/terminal","/sourcea/forge/terminal"):
+        probe=f'<a data-sa-proof-cta href="{route}">Try Forge Terminal →</a>'
+        for pat,repl in REPLACEMENTS:probe=re.sub(pat,repl,probe)
+        need('data-sa-forge-cta href="/sourcea/forge/terminal"' in probe and 'Try Forge Terminal →' in probe and '/sourcea/proof/live' not in probe,"site upgrader does not redirect developer CTA to proof")
     need("sourcea/proof/live" in home and "sourcea/forge/terminal" in home,"existing execution/proof links retained")
     need('id="sa-biz-command"' in home and "sa-fleet" in home,"approved live fleet command console retained")
     need(home.count("data-biz-tab=")==4,"four live command-console tabs retained")

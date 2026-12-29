@@ -32,7 +32,7 @@ REPLACEMENTS = [
     ),
     (r'href="https://cal\.com/sourcea/proof-demo">Book a call</a>', 'href="/sourcea/proof/live">See live receipt</a>'),
     (r'>Book discovery</a>', '>See live proof</a>'),
-    (r'data-sa-proof-cta href="/sourcea/forge/terminal">Try Forge Terminal</a>', 'data-sa-proof-cta href="/sourcea/proof/live">See live receipt</a>'),
+    (r'data-sa-proof-cta href="(?:/sourcea)?/forge/terminal">Try Forge Terminal', 'data-sa-forge-cta href="/sourcea/forge/terminal">Try Forge Terminal'),
     (r'live demo on screen-share', 'live proof on the page'),
     (r'on screen-share', 'on the page'),
     (r'Screen-share this', 'Verify this'),
