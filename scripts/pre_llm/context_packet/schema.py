@@ -63,7 +63,7 @@ def empty_packet_template(*, task_id: str = "packet-design-stub", repo_root: str
         "readiness": {
             "score": 0.0,
             "required_fields_ok": False,
-            "producer_steps": sorted(SHIPPED_PRODUCERS),
+            "producer_steps": [],
             "missing_for_gate": list(GATE_REQUIRED_SECTIONS),
         },
         "intent": {
@@ -106,59 +106,152 @@ def empty_packet_template(*, task_id: str = "packet-design-stub", repo_root: str
     }
 
 
+def _valid_compression_budget(value: Any) -> bool:
+    budget = value.get("budget") if isinstance(value, dict) else None
+    if not isinstance(budget, dict):
+        return False
+    limit = budget.get("token_limit")
+    used = budget.get("tokens_used")
+    # Token counts are integers, not bools (bool is an int subclass).
+    return (
+        type(limit) is int
+        and type(used) is int
+        and limit > 0
+        and used >= 0
+        and used <= limit
+    )
+
+
 def _section_populated(packet: dict, section: str) -> bool:
     val = packet.get(section)
-    if val is None:
+    if not isinstance(val, dict):
         return False
     if section == "intent":
-        return bool(val.get("goal_class"))
+        return isinstance(val.get("goal_class"), str) and bool(val["goal_class"].strip())
     if section == "code":
-        return bool(val.get("files") or val.get("symbols"))
+        return bool(val.get("files"))
     if section == "dependencies":
-        return bool(val.get("impact_ready"))
+        return val.get("impact_ready") is True
     if section == "ranking":
         return bool(val.get("ranked_evidence"))
     if section == "plan":
-        g = val.get("graph") or {}
-        return bool(g.get("nodes"))
+        graph = val.get("graph")
+        return isinstance(graph, dict) and bool(graph.get("nodes"))
     if section == "compression":
-        b = val.get("budget") or {}
-        return int(b.get("token_limit") or 0) > 0
+        return _valid_compression_budget(val)
     if section == "compressed_context":
-        return bool((val.get("narrative") or "").strip())
+        narrative = val.get("narrative")
+        return isinstance(narrative, str) and bool(narrative.strip())
     if section == "constraints":
         return bool(val.get("policy_refs") or val.get("safety"))
     if section == "provenance":
-        return bool(val.get("producer_steps"))
-    return bool(val)
+        steps = val.get("producer_steps")
+        return isinstance(steps, list) and bool(steps)
+    # Optional sections count only when they contain payload other than
+    # their producer annotation.
+    return _section_has_payload(section, val)
+
+
+def _section_has_payload(section: str, value: Any) -> bool:
+    if not isinstance(value, dict):
+        return False
+    return any(
+        bool(item)
+        for key, item in value.items()
+        if key not in {"producer", "generated_at", "source_ref"}
+    )
+
+
+def _provenance_check(packet: dict) -> tuple[bool, list[str]]:
+    errors: list[str] = []
+    provenance = packet.get("provenance")
+    if not isinstance(provenance, dict):
+        return False, ["provenance_missing"]
+
+    steps = provenance.get("producer_steps")
+    if not isinstance(steps, list) or any(
+        not isinstance(step, str) or not step.strip() for step in steps
+    ):
+        return False, ["producer_steps_malformed"]
+    if len(steps) != len(set(steps)):
+        errors.append("producer_steps_duplicate")
+
+    allowed = {item for values in FIELD_PRODUCERS.values() for item in values}
+    if any(step not in allowed for step in steps):
+        errors.append("producer_steps_unknown")
+
+    declared_required: set[str] = {"D15"}
+    for section, allowed_producers in FIELD_PRODUCERS.items():
+        if section == "provenance":
+            continue
+        value = packet.get(section)
+        if not _section_has_payload(section, value):
+            continue
+        producer_value = value.get("producer") if isinstance(value, dict) else None
+        if not isinstance(producer_value, str) or not producer_value.strip():
+            errors.append(f"producer_missing:{section}")
+            continue
+        producers = {part.strip() for part in producer_value.split(",") if part.strip()}
+        if not producers or not producers.issubset(set(allowed_producers)):
+            errors.append(f"producer_invalid:{section}")
+            continue
+        declared_required.update(producers)
+
+    if provenance.get("producer") != "D15":
+        errors.append("assembler_producer_missing")
+    if not declared_required.issubset(set(steps)):
+        missing = sorted(declared_required - set(steps))
+        errors.append("producer_steps_incomplete:" + ",".join(missing))
+    return not errors, errors
 
 
 def validate_packet(packet: dict, *, strict_gate: bool = False) -> dict:
+    """Validate packet shape and the locked readiness gate; no missing proof defaults to pass."""
     errors: list[str] = []
+    if not isinstance(packet, dict):
+        return {
+            "ok": False,
+            "errors": ["packet must be an object"],
+            "readiness_score": 0.0,
+            "gate_eligible": False,
+            "missing_for_gate": ["schema", *GATE_REQUIRED_SECTIONS, "compression_budget", "provenance_steps"],
+            "populated_sections": [],
+            "field_producers": FIELD_PRODUCERS,
+            "shipped_producers": sorted(SHIPPED_PRODUCERS),
+        }
+
     if packet.get("schema") != SCHEMA:
         errors.append(f"schema must be {SCHEMA}")
-    if not packet.get("task_id"):
+    if not isinstance(packet.get("task_id"), str) or not packet["task_id"].strip():
         errors.append("task_id required")
 
-    missing_gate = [s for s in GATE_REQUIRED_SECTIONS if not _section_populated(packet, s)]
-    populated = [s for s in GATE_REQUIRED_SECTIONS if _section_populated(packet, s)]
-    score = round(len(populated) / max(len(GATE_REQUIRED_SECTIONS), 1), 3)
+    checks: dict[str, bool] = {"schema": packet.get("schema") == SCHEMA}
+    for section in GATE_REQUIRED_SECTIONS:
+        checks[section] = _section_populated(packet, section)
+    checks["compression_budget"] = _valid_compression_budget(packet.get("compression"))
+    provenance_ok, provenance_errors = _provenance_check(packet)
+    checks["provenance_steps"] = provenance_ok
 
-    if strict_gate and missing_gate:
-        for s in missing_gate:
-            errors.append(f"gate: missing or empty section '{s}'")
+    missing = sorted(name for name, passed in checks.items() if not passed)
+    populated = [section for section in GATE_REQUIRED_SECTIONS if _section_populated(packet, section)]
+    score = round(sum(1 for passed in checks.values() if passed) / max(len(checks), 1), 3)
+
+    if strict_gate:
+        errors.extend(f"gate: {name}" for name in missing)
+        errors.extend(f"gate: {name}" for name in provenance_errors)
 
     return {
         "ok": len(errors) == 0,
         "errors": errors,
         "readiness_score": score,
-        "gate_eligible": len(missing_gate) == 0,
-        "missing_for_gate": missing_gate,
+        "gate_eligible": not errors and not missing,
+        "missing_for_gate": missing,
         "populated_sections": populated,
+        "checks": checks,
+        "provenance_errors": provenance_errors,
         "field_producers": FIELD_PRODUCERS,
         "shipped_producers": sorted(SHIPPED_PRODUCERS),
     }
-
 
 def hydrate_from_disk_substrate(packet: dict) -> dict:
     """Hydrate packet from D1–D16 disk SSOT; stays not gate-eligible until constraints populated."""
