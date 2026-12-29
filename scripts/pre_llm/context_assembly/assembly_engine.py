@@ -97,6 +97,7 @@ def assemble_packet(
         input_text=input_text,
         repo_root=str(root),
         assembled_at=assembled_at,
+        packet=pkt,
     )
 
     check = validate_packet(pkt)
