@@ -1,16 +1,19 @@
-"""L8 embedding provider — real semantic vectors via Voyage or OpenAI API.
+"""L8 embedding provider — hash_local by default; external APIs opt-in only.
 
 Drop-in replacement for hash_local. Identical function signatures — zero caller changes.
 
-Priority order:
-  1. VOYAGE_API_KEY set  → voyage-4-lite  (best quality/cost for SourceA docs)
-  2. OPENAI_API_KEY set  → text-embedding-3-small  (stable fallback)
-  3. Neither set         → hash_local fallback  (original behavior, no API cost)
+Default (no opt-in): hash_local. Importing this module reads NO secret
+files and makes NO network calls, even if VOYAGE_API_KEY / OPENAI_API_KEY
+are present in the environment or in ~/.sina/secrets.env. A key merely
+existing is not consent to spend it or to send text to a third party.
 
-Configure via environment:
-  export EMBEDDING_PROVIDER=voyage    # or: openai
-  export VOYAGE_API_KEY=your-key
-  export OPENAI_API_KEY=your-key      # only needed if provider=openai
+External semantic vectors require BOTH explicit opt-ins:
+  1. EMBEDDING_PROVIDER=voyage|openai   (explicit provider selection)
+  2. the matching API key in the environment
+     (VOYAGE_API_KEY / OPENAI_API_KEY)
+Reading keys from ~/.sina/secrets.env additionally requires
+SOURCEA_EMBEDDING_VAULT_OPT_IN=1. Credential custody for production
+belongs to NCSP (G0-G3); this env opt-in is a local/dev convenience.
 
 Unchanged public API (all callers require zero edits):
   embed_text(text)                    → list[float]
@@ -34,10 +37,21 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-# ── Vault hydrate (Tier 3 — ~/.sina/secrets.env) ───────────────────────────
+# ── Vault hydrate (opt-in only — never on the default path) ────────────────
+
+_EXTERNAL_PROVIDERS = ("voyage", "openai")
+
+
+def _vault_opt_in() -> bool:
+    return os.getenv("SOURCEA_EMBEDDING_VAULT_OPT_IN", "").strip().lower() in (
+        "1", "true", "yes")
+
 
 def _hydrate_from_vault() -> None:
-    """Load embedding keys from vault when not already in os.environ."""
+    """Load embedding keys from vault when not already in os.environ.
+
+    Called ONLY when an external provider was explicitly selected AND
+    SOURCEA_EMBEDDING_VAULT_OPT_IN=1. Never called by default."""
     names = ("VOYAGE_API_KEY", "OPENAI_API_KEY", "EMBEDDING_PROVIDER", "VOYAGE_MODEL", "OPENAI_MODEL")
     for vault in (
         Path.home() / ".sina" / "secrets.env",
@@ -56,11 +70,14 @@ def _hydrate_from_vault() -> None:
         break
 
 
-_hydrate_from_vault()
-
 # ── Config ────────────────────────────────────────────────────────────────────
 
 _PROVIDER    = os.getenv("EMBEDDING_PROVIDER", "").lower().strip()
+# Explicit provider selection is the opt-in. Only then (and only with the
+# separate vault opt-in) may secret files be read; the default path
+# touches neither secrets nor network.
+if _PROVIDER in _EXTERNAL_PROVIDERS and _vault_opt_in():
+    _hydrate_from_vault()
 _VOYAGE_KEY  = os.getenv("VOYAGE_API_KEY", "").strip()
 _OPENAI_KEY  = os.getenv("OPENAI_API_KEY", "").strip()
 _VOYAGE_URL  = "https://api.voyageai.com/v1/embeddings"
@@ -71,14 +88,13 @@ _HASH_DIMS   = 64   # kept for hash fallback parity
 
 
 def _active_provider() -> str:
-    """Resolve active provider from env. Auto-detects if EMBEDDING_PROVIDER not set."""
+    """External provider only on explicit opt-in + matching key.
+
+    No auto-detection: a key present in env/vault without
+    EMBEDDING_PROVIDER=voyage|openai stays hash_local (no network)."""
     if _PROVIDER == "voyage" and _VOYAGE_KEY:
         return "voyage"
     if _PROVIDER == "openai" and _OPENAI_KEY:
-        return "openai"
-    if _VOYAGE_KEY:
-        return "voyage"
-    if _OPENAI_KEY:
         return "openai"
     return "hash_local"
 
@@ -226,5 +242,7 @@ def provider_payload() -> dict[str, Any]:
         "dims":     _HASH_DIMS if p == "hash_local" else "api-native",
         "hybrid":   True,
         "semantic": p != "hash_local",
+        "external_opt_in": _PROVIDER in _EXTERNAL_PROVIDERS,
+        "vault_opt_in": _vault_opt_in(),
         "producer": "L8-embedding-provider-v2",
     }
