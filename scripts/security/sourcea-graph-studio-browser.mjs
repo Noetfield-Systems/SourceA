@@ -98,6 +98,12 @@ try{
  const b=await context("owner-b"),foreign=await b.newPage();await foreign.goto(origin);await waitText(foreign,"Loaded golden workflow");
  assert.equal(await foreign.getByRole("button",{name:"Open Owner workflow A revised"}).count(),0);
  assert.equal((await b.request.get(origin+"/api/studio/drafts/"+id)).status(),404);
+ // Old backend compatibility: editor/compile remain usable, storage never faked.
+ const legacy=await context("owner-a"),legacyPage=await legacy.newPage();
+ await legacyPage.route(origin+"/api/studio/drafts",route=>route.fulfill({status:404,contentType:"application/json",body:JSON.stringify({error:"browser_route_not_found"})}));
+ await legacyPage.goto(origin);await waitText(legacyPage,"durable owner drafts unavailable on this runtime");
+ assert.equal(await legacyPage.getByRole("button",{name:"Save draft",exact:true}).isEnabled(),false);
+ await legacyPage.getByRole("button",{name:"Validate",exact:true}).click();await waitText(legacyPage,"Validate PASS");
  // Two actual browser tabs cannot overwrite an independently updated revision.
  const other=await a.newPage();await other.goto(origin);await waitText(other,"Restored Owner workflow A revised");
  await page.getByLabel("Draft title").fill("Owner workflow A latest");const third=await save(page);

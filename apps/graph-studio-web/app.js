@@ -71,6 +71,7 @@ function App() {
   const [activeDraft,setActiveDraft]=useState(null);
   const [savedFingerprint,setSavedFingerprint]=useState("");
   const [draftBusy,setDraftBusy]=useState(false);
+  const [draftAvailable,setDraftAvailable]=useState(null);
   const [sourceChoice,setSourceChoice]=useState("");
   const [targetChoice,setTargetChoice]=useState("");
   const pendingDraft=useRef(null);
@@ -93,15 +94,16 @@ function App() {
   };
   const canReplace=()=>!dirty||window.confirm("Discard unsaved canvas edits? Saved drafts are retained.");
   const loadGolden=async(manifests=registry,ask=true)=>{
-    if(ask&&!canReplace())return;
+    if(ask&&!canReplace())return false;
     const r=await api("/v1/blueprints/golden");
-    if(!r.ok){setStatus("Golden load failed · "+(r.body.error||r.status));return}
+    if(!r.ok){setStatus("Golden load failed · "+(r.body.error||r.status));return false}
     applyGraph(r.body.graph,r.body.layout,manifests);
-    setStatus("Loaded golden workflow · save as a separate draft");
+    setStatus("Loaded golden workflow · edit and validate");return true;
   };
   const refreshDrafts=async()=>{
     const r=await api("/v1/drafts");
-    if(r.ok){setDrafts(r.body.drafts||[]);return r.body.drafts||[]}
+    if(r.ok){setDraftAvailable(true);setDrafts(r.body.drafts||[]);return r.body.drafts||[]}
+    setDraftAvailable(false);
     setStatus("Owner draft storage unavailable · "+(r.body.error||r.status));return null;
   };
   const openDraft=async(row,manifests=registry,ask=true)=>{
@@ -112,7 +114,7 @@ function App() {
     setStatus("Restored "+d.graph.title+" · revision "+d.revision);
   };
   const saveDraft=async()=>{
-    if(draftBusy||!nodes.length)return;
+    if(draftBusy||!nodes.length||draftAvailable!==true)return;
     setDraftBusy(true);
     const dId=activeDraft?.draft_id||null,revision=activeDraft?.revision||0;
     const same=pendingDraft.current?.fingerprint===draftFingerprint&&pendingDraft.current?.draftId===dId&&pendingDraft.current?.revision===revision;
@@ -147,7 +149,7 @@ function App() {
       const manifests=reg.body.manifests||[];setRegistry(manifests);
       const saved=await refreshDrafts();
       if(saved?.length)await openDraft(saved[0],manifests,false);
-      else if(saved)await loadGolden(manifests,false);
+      else {const loaded=await loadGolden(manifests,false);if(loaded&&saved===null)setStatus("Loaded golden workflow · durable owner drafts unavailable on this runtime");}
       await refreshReviews();
     })();
   },[]);
@@ -319,9 +321,11 @@ function App() {
           )
         : h("p", { style: { color: "#8b9aab", fontSize: "0.85rem" } }, "Select a node"),
       h("section",{className:"graph-drafts"},h("h2",null,"Owner drafts"),h("p",null,"Editable, private and durable. Drafts do not authorize execution."),
+        draftAvailable===false?h("p",{role:"status"},"Durable owner drafts unavailable on this runtime. Existing edit, validate and owner review remain available."):null,
+        draftAvailable===false?h("button",{type:"button",onClick:refreshDrafts},"Retry draft storage"):null,
         ...drafts.map(row=>h("article",{key:row.draft_id},h("strong",null,row.title),h("p",null,"Revision "+row.revision+" · "+row.node_count+" nodes"),
-          h("button",{type:"button",disabled:draftBusy,onClick:()=>openDraft(row), "aria-label":"Open "+row.title},"Open"),
-          h("button",{type:"button",disabled:draftBusy,onClick:()=>deleteDraft(row),"aria-label":"Delete "+row.title},"Delete")))),
+          h("button",{type:"button",disabled:draftBusy||draftAvailable!==true,onClick:()=>openDraft(row), "aria-label":"Open "+row.title},"Open"),
+          h("button",{type:"button",disabled:draftBusy||draftAvailable!==true,onClick:()=>deleteDraft(row),"aria-label":"Delete "+row.title},"Delete")))),
       h("section",{className:"graph-connect"},h("h2",null,"Connect named ports"),
         h("label",{htmlFor:"graph-source-port"},"From output"),h("select",{id:"graph-source-port",value:sourceChoice,onChange:e=>setSourceChoice(e.target.value)},h("option",{value:""},"Choose output"),
           ...nodes.flatMap(n=>(n.data.ports_out||[]).map(p=>h("option",{key:n.id+"|"+p.name,value:n.id+"|"+p.name},n.data.label+" · "+p.name+" ("+p.type+")")))),
@@ -348,8 +352,8 @@ function App() {
       "div",
       { className: "toolbar" },
       h("button", { type: "button", onClick: ()=>loadGolden(), disabled:draftBusy }, "Load golden"),
-      h("button",{type:"button",onClick:saveDraft,disabled:draftBusy||!nodes.length},"Save draft"),
-      h("button",{type:"button",onClick:saveAsNew,disabled:draftBusy||!activeDraft},"Save as new"),
+      h("button",{type:"button",onClick:saveDraft,disabled:draftBusy||!nodes.length||draftAvailable!==true},"Save draft"),
+      h("button",{type:"button",onClick:saveAsNew,disabled:draftBusy||!activeDraft||draftAvailable!==true},"Save as new"),
       h("button", { type: "button", onClick: validate }, "Validate"),
       h("button",{type:"button",onClick:saveReview,disabled:!validCurrentPlan||reviewBusy},"Save for owner review"),
       h("button", {
