@@ -89,6 +89,9 @@ jobs:
         run: |
           node --test scripts/security/sourcea-scoped-ingress.test.mjs scripts/security/sourcea-graph-browser-session.test.mjs scripts/security/sourcea-graph-review-intents.test.mjs scripts/test_sourcea_account_workspace_security_v1.cjs packages/n8n-nodes-sourcea/tests/shared.test.js
 
+      - name: Graph Studio typed editor and owner draft revision/security regression
+        run: node --experimental-transform-types --test scripts/security/sourcea-graph-drafts.test.mjs
+
       - name: SourceA native loop authority and static smoke regression
         run: |
           node --test scripts/security/sourcea-loop-intent-review.test.mjs
@@ -152,3 +155,36 @@ jobs:
 
       - name: Ops motors go-live gate
         run: bash scripts/validate-ops-motors-go-live-v1.sh
+
+  graph-studio-browser:
+    name: Graph Studio actual local browser and durable draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Exact graph source scope
+        id: scope
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]] || git diff --name-only HEAD^1 HEAD | grep -Eq '^(apps/graph-studio-web/|cloud/workers/sourcea-graph-studio-v1/|scripts/security/sourcea-graph-(drafts|studio-browser)|scripts/security/fixtures/sourcea-graph-studio-local|\.github/workflows/validate\.yml)'; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.scope.outputs.run == 'true'
+        with:
+          node-version: '22'
+      - name: Pinned local browser/Workerd fixture dependencies
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          npm install --prefix /tmp/sourcea-graph-browser --no-package-lock --no-audit --no-fund playwright@1.56.1 esbuild@0.28.2 react@18.3.1 react-dom@18.3.1 @xyflow/react@12.6.0 wrangler@4.176.0
+          /tmp/sourcea-graph-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Actual named-port compile, owner draft CAS and local SQLite DO restart
+        if: steps.scope.outputs.run == 'true'
+        env:
+          SOURCEA_GRAPH_TEST_PREFIX: /tmp/sourcea-graph-browser
+          WRANGLER_SEND_METRICS: 'false'
+        run: node scripts/security/sourcea-graph-studio-browser.mjs
