@@ -42,7 +42,9 @@ def score_goal_classes(text: str) -> dict[str, float]:
     scores: dict[str, float] = {g: 0.0 for g in GOAL_CLASSES}
     for goal, weight, patterns in _SIGNALS:
         for pat in patterns:
-            if pat in norm:
+            # Literal word/phrase matching: do not let "prefix" trigger
+            # "fix", or identifiers such as D40 trigger D4.
+            if re.search(rf"(?<!\\w){re.escape(pat)}(?!\\w)", norm):
                 scores[goal] += weight
     if scores.get("build", 0) and re.search(r"\bd[0-9]+\b", norm):
         scores["build"] += 0.5
