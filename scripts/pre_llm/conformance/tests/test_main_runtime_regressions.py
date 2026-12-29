@@ -53,29 +53,30 @@ class TestMainD4Runtime(unittest.TestCase):
 
 class TestMainPacketGate(unittest.TestCase):
     def _valid_packet_code(self, mutation: str = "") -> str:
-        return f"""
+        template = """
 from pre_llm.context_packet.schema import SCHEMA, validate_packet
-packet = {{
+packet = {
     "schema": SCHEMA,
     "task_id": "main-runtime-regression",
-    "intent": {{"goal_class": "build", "producer": "D4"}},
-    "code": {{"files": ["src/example.py"], "symbols": ["example"], "producer": "D1,D2"}},
-    "dependencies": {{"impact_ready": True, "producer": "D3"}},
-    "ranking": {{"ranked_evidence": [{{"id": "e1"}}], "producer": "D9"}},
-    "plan": {{"graph": {{"nodes": [{{"id": "n1"}}]}}, "producer": "D10"}},
-    "compression": {{"budget": {{"token_limit": 1000, "tokens_used": 120}}, "producer": "D14"}},
-    "compressed_context": {{"narrative": "Build example module.", "producer": "D14"}},
-    "constraints": {{"policy_refs": ["law.md"], "safety": [{{"id": "no-dispatch"}}], "producer": "governance"}},
-    "provenance": {{
+    "intent": {"goal_class": "build", "producer": "D4"},
+    "code": {"files": ["src/example.py"], "symbols": ["example"], "producer": "D1,D2"},
+    "dependencies": {"impact_ready": True, "producer": "D3"},
+    "ranking": {"ranked_evidence": [{"id": "e1"}], "producer": "D9"},
+    "plan": {"graph": {"nodes": [{"id": "n1"}]}, "producer": "D10"},
+    "compression": {"budget": {"token_limit": 1000, "tokens_used": 120}, "producer": "D14"},
+    "compressed_context": {"narrative": "Build example module.", "producer": "D14"},
+    "constraints": {"policy_refs": ["law.md"], "safety": [{"id": "no-dispatch"}], "producer": "governance"},
+    "provenance": {
         "producer": "D15",
         "producer_steps": ["D1", "D2", "D3", "D4", "D9", "D10", "D14", "D15", "governance"]
-    }}
-}}
-{mutation}
+    }
+}
+__MUTATION__
 result = validate_packet(packet, strict_gate=True)
 import json
 print(json.dumps(result, sort_keys=True))
 """
+        return template.replace("__MUTATION__", mutation)
 
     def test_main_packet_gate_passes_only_with_bound_producer_receipts(self):
         import json
