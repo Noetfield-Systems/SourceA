@@ -9,6 +9,14 @@ const path=require('node:path');
 const { chromium }=require('playwright');
 const base=process.env.SOURCEA_QA_URL||'http://127.0.0.1:8765';
 const shots=process.env.SOURCEA_QA_SCREENSHOTS||'/tmp/sourcea-app-studio-screenshots';
+async function offlineNetwork(page){
+  const origin=new URL(base).origin;
+  await page.route('**/*', route=>{
+    if(new URL(route.request().url()).origin===origin)return route.continue();
+    const css=route.request().resourceType()==='stylesheet';
+    return route.fulfill({status:200,contentType:css?'text/css':'application/json',body:css?'':'{}'});
+  });
+}
 const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,height:844},{name:'tablet768',width:768,height:1024},{name:'desktop1440',width:1440,height:900}];
 (async()=>{
   fs.mkdirSync(shots,{recursive:true});
@@ -18,6 +26,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
   try{
     for(const size of sizes){
       const page=await browser.newPage({viewport:{width:size.width,height:size.height},deviceScaleFactor:1,reducedMotion:'reduce'});
+      await offlineNetwork(page);
       const errors=[];
       page.on('pageerror',e=>errors.push({type:'pageerror',message:e.message,stack:e.stack}));
       page.on('console',message=>{
@@ -77,7 +86,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       results.push({size:size.name,width:size.width,overflow,products:cardCount,jsErrors:errors.length,cssLoaded:true,mobileNavigation:size.width<=768?'PASS':'DESKTOP'});
       const home = await page.goto(base + '/', {waitUntil:'domcontentloaded'});
       if(home.status()!==200) throw Error(size.name+': public home HTTP '+home.status());
-      await page.getByRole('heading', {name:/One connected platform to build, run and grow what’s next/i}).waitFor();
+      await page.getByRole('heading', {name:/Build AI systems\. See how they run\./i}).waitFor();
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if(homeOverflow>2) throw Error(size.name+': command-center homepage overflow '+homeOverflow);
       if(await page.locator('#sa-biz-command.sa-fleet').count()!==1) throw Error(size.name+': live SourceA fleet command console is missing');
@@ -118,7 +127,7 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       }
       if(await page.locator('.sa-segment-card').count()!==5) throw Error(size.name+': five audience entry paths are required');
       if(await page.locator('#start-here .sa-entry-path').count()!==3) throw Error(size.name+': free tools / learn & build / scoped delivery paths missing');
-      for(const href of ['/calculator','/tools','/guides','/learn','/eval','/sourcea/forge/terminal','/start','/sourcea/offer','/audit']) {
+      for(const href of ['/calculator','/tools','/guides','/docs','/learn','/eval','/sourcea/forge/terminal','/start','/sourcea/offer','/audit']) {
         if(await page.locator('#start-here a[href="'+href+'"]').count()!==1) throw Error(size.name+': direct entry path missing: '+href);
       }
       const entryOverflow=await page.locator('#start-here').evaluate(el=>el.scrollWidth-el.clientWidth);
@@ -139,7 +148,40 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
       await page.screenshot({path:path.join(shots,'platform-'+size.name+'.png'),fullPage:true,animations:'disabled'});
       await page.close();
     }
+    // Real browser regression for hydrated CTA roles. All requests outside the
+    // local production-dist server are fixture responses, never live providers.
+    const ctaPage=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
+    const local=new URL(base);
+    await ctaPage.route('**/*',async route=>{
+      const u=new URL(route.request().url());
+      if(u.origin!==local.origin)return route.fulfill({status:200,contentType:route.request().resourceType()==='stylesheet'?'text/css':'application/json',body:route.request().resourceType()==='stylesheet'?'':'{}'});
+      if(u.pathname==='/sourcea/forge/terminal'||u.pathname==='/docs'){
+        const artifact=u.pathname==='/docs'?'/sourcea/docs.html':'/sourcea/forge/terminal.html';
+        const response=await ctaPage.request.get(base+artifact);
+        if(!response.ok())throw Error('canonical route artifact absent: '+artifact);
+        return route.fulfill({response});
+      }
+      return route.continue();
+    });
+    const ready=Promise.all([
+      ctaPage.waitForResponse(r=>r.url().endsWith('/sourcea/data/sourcea-positioning-v1.json')&&r.ok()),
+      ctaPage.waitForResponse(r=>r.url().endsWith('/sourcea/data/sourcea-landing-cta-v1.json')&&r.ok())
+    ]);
+    await ctaPage.goto(base+'/',{waitUntil:'domcontentloaded'});await ready;
+    await ctaPage.waitForFunction(()=>[...document.querySelectorAll('[data-sa-forge-cta]')].length===2&&[...document.querySelectorAll('[data-sa-forge-cta]')].every(a=>a.getAttribute('href')==='/sourcea/forge/terminal'&&a.textContent.trim()==='Try Forge Terminal'));
+    if(await ctaPage.locator('[data-sa-primary-cta]').getAttribute('href')!=='/sourcea/platform')throw Error('platform-first primary CTA drift');
+    if(await ctaPage.locator('[data-sa-secondary-cta]').getAttribute('href')!=='/sourcea/forge/terminal')throw Error('developer secondary CTA drift');
+    if(await ctaPage.locator('[data-sa-proof-cta]').getAttribute('href')!=='/sourcea/proof/live')throw Error('independent proof route drift');
+    await ctaPage.locator('.ar-header-cta[data-sa-forge-cta]').click();
+    await ctaPage.waitForURL(base+'/sourcea/forge/terminal');
+    if(!(await ctaPage.title()).includes('Forge Terminal'))throw Error('header Forge link did not open actual staged terminal');
+    await ctaPage.goto(base+'/',{waitUntil:'domcontentloaded'});
+    await ctaPage.getByRole('link',{name:'Developer quickstart',exact:true}).click();
+    await ctaPage.waitForURL(base+'/docs');
+    if(!(await ctaPage.title()).includes('Docs & Quickstart'))throw Error('developer quickstart did not open actual staged docs');
+    await ctaPage.close();
     const journey = await browser.newPage();
+    await offlineNetwork(journey);
     const recorded = [];
     await journey.route('**/api/site/event/v1', async route => {
       recorded.push(...route.request().postDataJSON().events);

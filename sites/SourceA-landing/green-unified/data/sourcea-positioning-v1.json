@@ -1,17 +1,17 @@
 {
   "schema": "sourcea-positioning-v1",
-  "version": "5.0.0",
-  "saved_at": "2026-12-26T00:00:00Z",
+  "version": "5.0.1",
+  "saved_at": "2026-12-29T05:50:00Z",
   "one_line": "SourceA is a modular AI platform for building, connecting, evaluating and operating intelligent products, workflows and ventures.",
   "hero_eval_line": "Explore the platform, try live tools and evaluate execution before you build.",
   "legal_entity": "Noetfield Systems Inc.",
   "hero": {
-    "kicker": "One platform · many ways to build, connect and operate",
-    "category_tag": "Modular AI platform · products · agents · workflows",
-    "h1_line1": "One connected platform to",
-    "h1_accent": "build, run and grow what’s next.",
-    "lead": "SourceA brings together AI tools, agents, workflows, workspaces, evaluation and verifiable execution in one extensible platform. Use the capabilities you need, connect your own systems, and build products or ventures on top.",
-    "taxonomy_html": "<strong>SourceA</strong> is a modular platform, not a single-purpose studio or services firm. Forge, Kernel, Chat Unify, AI Console, Cloud Workers, evaluation, and App &amp; Venture Studio are connected capabilities you can use independently or together."
+    "kicker": "AI infrastructure for developers, founders and technical teams",
+    "category_tag": "Modular AI platform · for developers and technical teams",
+    "h1_line1": "Build AI systems.",
+    "h1_accent": "See how they run.",
+    "lead": "SourceA brings together developer tools, AI workspaces, agents, workflows and evaluation. Scope work in Forge, connect models and tools, and inspect execution evidence. Start with the browser demo or explore the platform before connecting your own systems.",
+    "taxonomy_html": "<strong>SourceA</strong> is a modular AI development and operations platform. Forge, Kernel, Chat Unify, AI Console, Cloud Workers, evaluation and App &amp; Venture Studio are distinct capabilities you can use independently or together."
   },
   "hero_denylist": [
     "Book a scope call",
@@ -34,7 +34,7 @@
   "proof_is_feature_not_product": true,
   "brand_definition": "A modular AI platform for building, connecting, evaluating and operating intelligent products, workflows and ventures.",
   "executive_summary": "SourceA is an extensible platform that brings together AI workspaces, agent and workflow tools, development and runtime capabilities, evaluation, observability and proof. App & Venture Studio is one native environment in the platform, not the platform's entire identity. Teams and builders can use individual capabilities or connect them into larger systems.",
-  "external_headline": "One connected AI platform for building, connecting and operating what comes next.",
+  "external_headline": "Build AI systems. See how they run.",
   "outcome_bullets": [
     "Build applications, agents and reusable workflows",
     "Connect models, tools, APIs and existing systems",
@@ -59,7 +59,7 @@
   "primary_cta": "/sourcea/platform",
   "primary_cta_label": "Explore the Platform",
   "secondary_cta": "/sourcea/forge/terminal",
-  "secondary_cta_label": "Open Forge",
+  "secondary_cta_label": "Try Forge Terminal",
   "tertiary_cta": "/apps",
   "tertiary_cta_label": "Explore App & Venture Studio",
   "intake_cta": "/sourcea/forge/terminal",
