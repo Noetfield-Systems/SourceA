@@ -67,8 +67,8 @@ jobs:
           cmp "$DIST/assets/og-image.png" SourceA-landing/green-unified/assets/og-image.png
           test -s "$DIST/sourcea/app-studio.html"
           test -s "$DIST/sourcea/app-studio.css"
-          grep -q 'One connected platform to' "$DIST/index.html"
-          grep -q 'modular AI platform' "$DIST/index.html"
+          grep -q 'Build AI systems.' "$DIST/index.html"
+          grep -qi 'modular AI platform' "$DIST/index.html"
           grep -q 'Across one extensible platform' "$DIST/sourcea/platform.html"
           grep -q 'id="sa-biz-command"' "$DIST/index.html"
           grep -q 'sourcea-live-console.js' "$DIST/index.html"
