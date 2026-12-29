@@ -5,13 +5,76 @@ import re
 from typing import Any
 
 _SCOPE_GOALS = frozenset({"fix", "refactor", "debug", "validate", "build"})
-_PATH_HINT = re.compile(r"[\w./-]+\.(py|sh|md|json|tsx?|jsx?)\b")
-_MODULE_HINT = re.compile(r"\b(?:pre_llm|scripts|runtime)\.[\w.]+\b")
+# CodeQL py/polynomial-redos (alert #548): the former path-hint regex
+# r"[\w./-]+\.(py|sh|md|json|tsx?|jsx?)\b" backtracks quadratically on
+# uncontrolled input such as "-" * n (the stem class also matches the
+# "." before the extension, so every start position rescans the run).
+# Anchor detection is therefore a linear token scan with no unbounded
+# regex over user text; only the bounded step hint remains a regex.
+_PATH_EXTS = (".py", ".sh", ".md", ".json", ".tsx", ".ts", ".jsx", ".js")
+_MODULE_PREFIXES = ("pre_llm.", "scripts.", "runtime.")
 _STEP_HINT = re.compile(r"\bD[0-9]{1,2}\b", re.I)
 
 
+def _is_word_char(ch: str) -> bool:
+    return ch == "_" or ch.isalnum()
+
+
+def _has_path_hint(raw: str) -> bool:
+    """True if a whitespace token contains <stem>.<known extension>.
+
+    Linear in len(raw): str.find scans in C, and the stem walk-back
+    only runs at an extension hit with a word boundary after it.
+    """
+    for token in raw.split():
+        for ext in _PATH_EXTS:
+            start = 0
+            while True:
+                i = token.find(ext, start)
+                if i < 0:
+                    break
+                after = i + len(ext)
+                if after < len(token) and _is_word_char(token[after]):
+                    start = i + 1
+                    continue
+                j = i
+                while j > 0 and (_is_word_char(token[j - 1])
+                                 or token[j - 1] in "./-"):
+                    j -= 1
+                if j < i:
+                    return True
+                start = i + 1
+    return False
+
+
+def _has_module_hint(raw: str) -> bool:
+    """True for pre_llm./scripts./runtime. followed by a module name.
+
+    Same linear-scan rationale as _has_path_hint (the former
+    r"\\b(?:pre_llm|scripts|runtime)\\.[\\w.]+\\b" could rescan a long
+    dotted run from every prefix occurrence).
+    """
+    for prefix in _MODULE_PREFIXES:
+        start = 0
+        while True:
+            i = raw.find(prefix, start)
+            if i < 0:
+                break
+            if i > 0 and _is_word_char(raw[i - 1]):
+                start = i + 1
+                continue
+            j = i + len(prefix)
+            while j < len(raw) and (_is_word_char(raw[j])
+                                    or raw[j] == "."):
+                if _is_word_char(raw[j]):
+                    return True
+                j += 1
+            start = i + 1
+    return False
+
+
 def _has_anchor(raw: str) -> bool:
-    return bool(_PATH_HINT.search(raw) or _MODULE_HINT.search(raw)
+    return bool(_has_path_hint(raw) or _has_module_hint(raw)
                 or _STEP_HINT.search(raw))
 
 
