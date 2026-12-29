@@ -269,11 +269,13 @@ def hydrate_from_disk_substrate(packet: dict) -> dict:
             out["code"]["files"] = [f.get("path") for f in (d1.get("files") or [])[:40]]
             out["code"]["symbols"] = list((d1.get("symbols") or {}).keys())[:40]
             out["code"]["fusion_ref"] = d2.get("generated_at") if d2 else None
+            out["code"]["producer"] = "D1,D2" if d2 and d2.get("generated_at") else "D1"
             out["repo_root"] = out.get("repo_root") or d1.get("repo_root")
         if d3:
             out.setdefault("dependencies", {})
             out["dependencies"]["impact_ready"] = bool(d3.get("dependency_ready"))
             out["dependencies"]["module_edges_sample"] = (d3.get("module_graph") or [])[:12]
+            out["dependencies"]["producer"] = "D3"
         from pre_llm.intent_engine.store import load_canonical as load_d4  # noqa: WPS433
 
         d4 = load_d4()
@@ -516,12 +518,13 @@ def hydrate_from_disk_substrate(packet: dict) -> dict:
                 out["compressed_context"]["producer"] = "D14"
         except Exception as exc:
             out.setdefault("provenance", {})["d14_hydrate_error"] = str(exc)
-        steps = set(out.get("provenance", {}).get("producer_steps") or [])
-        steps.update(SHIPPED_PRODUCERS)
-        out.setdefault("provenance", {})["producer_steps"] = sorted(steps)
+        # Never infer that a producer ran merely because its module exists
+        # on disk. The assembler adds D15 after it has read the actual
+        # populated sections and their producer annotations.
+        producer_steps = out.get("provenance", {}).get("producer_steps") or []
         out["readiness"] = {
             **(out.get("readiness") or {}),
-            "producer_steps": sorted(SHIPPED_PRODUCERS),
+            "producer_steps": list(producer_steps) if isinstance(producer_steps, list) else [],
             "score": validate_packet(out)["readiness_score"],
             "required_fields_ok": False,
         }
