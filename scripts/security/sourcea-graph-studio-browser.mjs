@@ -37,7 +37,7 @@ async function start(){
  const end=Date.now()+90000;
  while(Date.now()<end){
   if(worker.exitCode!==null)throw Error("local worker exited "+output);
-  try{const r=await fetch(origin+"/fixture-health",{signal:AbortSignal.timeout(1000)});if(r.ok&&(await r.json()).status==="local-fixture-only")return}catch{}
+  try{const r=await fetch(origin+"/health",{signal:AbortSignal.timeout(1000)});if(r.ok&&(await r.json()).status==="local-fixture-only")return}catch{}
   await new Promise(r=>setTimeout(r,250));
  }
  throw Error("local worker startup timeout "+output);
