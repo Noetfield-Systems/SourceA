@@ -24,9 +24,9 @@ await copyFile(join(prefix,"node_modules/@xyflow/react/dist/style.css"),join(ass
 const config=join(tmp,"wrangler.jsonc");
 await writeFile(config,JSON.stringify({name:"sourcea-graph-studio-local-fixture",main:join(root,"scripts/security/fixtures/sourcea-graph-studio-local.worker.ts"),
  compatibility_date:"2024-11-01",compatibility_flags:["nodejs_compat"],workers_dev:false,
- // Match independently observed existing production asset-first routing exactly.
- // Programmatic unmatched /api/studio requests must still reach the BFF; navigation is not an API request.
- assets:{directory:assets,binding:"ASSETS",not_found_handling:"single-page-application",run_worker_first:["/v1/*","/health"]},
+ // Actual baseline fixture returned SPA 200 for /api/studio/drafts.
+ // Preserve existing /v1/* and /health; add only the owner source-declared API path.
+ assets:{directory:assets,binding:"ASSETS",not_found_handling:"single-page-application",run_worker_first:["/api/studio/*","/v1/*","/health"]},
  durable_objects:{bindings:[{name:"GRAPH_STUDIO",class_name:"GraphStudioCoordinatorDO"}]},
  migrations:[{tag:"v1",new_sqlite_classes:["GraphStudioCoordinatorDO"]}]}));
 async function start(){
