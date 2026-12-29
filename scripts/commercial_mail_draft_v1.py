@@ -11,14 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SINA = Path.home() / ".sina"
 BLOCKLIST = SINA / "founder-blocked-recipients-v1.json"
 GATE_DOC = ROOT / "data" / "commercial-mail-from-gate-v1.json"
-REQUIRED_W3_FROM = ("hello@trustfield.ca", "operation@noetfield.com")
+REQUIRED_W3_FROM = ("hello@trustfield.ca", "operations@noetfield.com")
 MAIL_APPLESCRIPT_ALLOWLIST = frozenset({"commercial_mail_draft_v1.py"})
 
 # SOURCEA_COMMERCIAL_SENDER_LOCKED_v1.md
 LANE_FROM: dict[str, tuple[str, str]] = {
     "AB1": ("SourceA", "hello@sourcea.app"),
     "NW1": ("Noetfield Systems Inc.", "operations@noetfield.com"),
-    "NF": ("Noetfield", "operation@noetfield.com"),
+    "NF": ("Noetfield Systems Inc.", "operations@noetfield.com"),
     "AEG": ("SourceA", "hello@sourcea.app"),
     "TF": ("TrustField Technologies", "hello@trustfield.ca"),
 }
@@ -39,8 +39,10 @@ PERSONAL_FROM_SUFFIXES = (
 
 
 def lane_from(lane: str) -> tuple[str, str]:
-    key = str(lane or "AB1").strip().upper()
-    return LANE_FROM.get(key, LANE_FROM["AB1"])
+    key = str(lane or "").strip().upper()
+    if key not in LANE_FROM:
+        raise SystemExit(f"FAIL: unknown commercial lane {key!r}; resolve the original venture sender explicitly")
+    return LANE_FROM[key]
 
 
 def _escape_apple(s: str) -> str:
@@ -119,6 +121,8 @@ def assert_official_from_configured(from_email: str, *, lane: str = "") -> str:
             f"FAIL: personal email cannot send commercial outbound ({from_addr}).\n"
             f"  Use {official} ({name}) — SOURCEA_COMMERCIAL_SENDER_LOCKED_v1.md"
         )
+    if lane and from_addr != lane_from(lane)[1]:
+        raise SystemExit(f"FAIL: sender does not match declared commercial lane {lane}")
     if from_addr not in OFFICIAL_FROM:
         raise SystemExit(
             f"FAIL: {from_addr} is not a locked commercial sender.\n"
