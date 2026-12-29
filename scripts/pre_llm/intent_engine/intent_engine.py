@@ -1,6 +1,7 @@
 """Run intent classification pipeline — D4 orchestrator."""
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -49,7 +50,7 @@ def analyze_intent(*, text: str, repo_root: str | None = None, task_id: str = ""
         "task_id": task_id or "intent:default",
         "repo_root": repo_root or str(SOURCE_A),
         "input_text": input_text,
-        "input_hash": str(abs(hash(input_text))),
+        "input_hash": hashlib.sha256(input_text.encode("utf-8")).hexdigest(),
         "goal_class": goal_class,
         "confidence": confidence,
         "scores": classification.get("scores") or {},
