@@ -89,7 +89,7 @@ try{
  await waitText(page,"Saved durable owner draft");
  await page.reload();await waitText(page,"Restored Owner workflow A revised");
  assert.equal(await page.getByLabel("Draft title").inputValue(),"Owner workflow A revised");
- assert.ok(await page.locator("#graph-target-port option").evaluateAll(opts=>opts.some(o=>o.value===newTarget)));
+ assert.ok(await page.locator("#graph-target-port option").evaluateAll((opts,value)=>opts.some(o=>o.value===value),newTarget));
  await page.getByRole("button",{name:"Validate",exact:true}).click();await waitText(page,"Validate PASS");
  await page.getByRole("button",{name:"Save for owner review"}).click();await waitText(page,"Review saved");
  assert.ok(await page.locator(".review-intents").getByText("WorkPacket: not issued", {exact:false}).count()>0);
@@ -109,7 +109,7 @@ try{
  const mobile=await context("owner-a",{width:390,height:844}),restored=await mobile.newPage();await restored.goto(origin);
  await waitText(restored,"Restored Owner workflow A latest");
  assert.equal(await restored.getByLabel("Draft title").inputValue(),"Owner workflow A latest");
- assert.ok(await restored.locator("#graph-target-port option").evaluateAll(opts=>opts.some(o=>o.value===newTarget)));
+ assert.ok(await restored.locator("#graph-target-port option").evaluateAll((opts,value)=>opts.some(o=>o.value===value),newTarget));
  assert.ok(await restored.getByRole("button",{name:"Save draft",exact:true}).isVisible());
  console.log("PASS actual Chromium + local Workerd/SQLite DO: named port compile, stale validation denied, owner draft save/revision/restore, foreign owner denial, concurrent revision conflict, exact new-process mobile restore; no provider or execution authority");
 }catch(e){console.error(output);throw e}
