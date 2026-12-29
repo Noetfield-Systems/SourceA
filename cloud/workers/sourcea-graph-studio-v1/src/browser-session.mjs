@@ -2,7 +2,7 @@
  * Graph Studio browser BFF — one existing Worker, no browser workload secrets.
  *
  * A Cloudflare Access JWT proves the human's session. It is NOT an ActionPermit.
- * Only read/compile operations may reach the existing Graph Studio DO.
+ * Only owner drafts, read and compile operations may reach the existing Graph Studio DO.
  * Publish and Run stay blocked until a separate scoped Governor permit exists.
  */
 const encoder = new TextEncoder();
@@ -148,11 +148,17 @@ export function mapGraphBrowserRoute(request) {
     "POST /api/studio/blueprints/validate": "/v1/blueprints/validate",
     "GET /api/studio/reviews": "/internal/reviews",
     "POST /api/studio/reviews": "/internal/reviews",
+    "GET /api/studio/drafts": "/internal/drafts",
+    "POST /api/studio/drafts": "/internal/drafts",
+    "POST /api/studio/drafts/delete": "/internal/drafts/delete",
   };
   const mapped = routes[request.method + " " + path];
   if (mapped) return { ok: true, mapped };
   if (/^GET \/api\/studio\/reviews\/review_[a-f0-9]{64}$/.test(request.method+" "+path)) {
     return { ok:true, mapped:path.replace(SESSION_PREFIX,"/internal/") };
+  }
+  if (/^GET \/api\/studio\/drafts\/draft_[a-f0-9]{64}$/.test(request.method+" "+path)) {
+    return {ok:true,mapped:path.replace(SESSION_PREFIX,"/internal/")};
   }
   // Historical run graph records have no independently verified browser
   // owner binding; an Access session plus guessed run ID is insufficient.

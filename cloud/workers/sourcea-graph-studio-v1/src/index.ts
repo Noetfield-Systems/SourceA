@@ -5,6 +5,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { graphReviewRequest, graphFounderReviewRead } from "./review-intents.mjs";
+import { graphDraftRequest } from "./drafts.mjs";
 import { authorizeScopedIngress, signServiceRequest } from "../../shared/scoped-ingress.mjs";
 import {
   authorizeGraphBrowserSession, mapGraphBrowserRoute, browserRequestAllowed,
@@ -13,6 +14,7 @@ import {
   SLICE1_MANIFESTS,
   WEBPAGE_REPAIR_L0_BLUEPRINT,
   compileBlueprint,
+  getManifest,
   projectRunGraph,
   stripLayout,
   type BlueprintGraph,
@@ -88,6 +90,9 @@ export class GraphStudioCoordinatorDO extends DurableObject<Env> {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    if ((path === "/internal/drafts" || path.startsWith("/internal/drafts/")) && url.hostname === "graph-internal") {
+      return graphDraftRequest(request, this.ctx.storage, getManifest);
+    }
     if ((path === "/internal/reviews" || path.startsWith("/internal/reviews/")) && url.hostname === "graph-internal") {
       return graphReviewRequest(request, this.ctx.storage, compileBlueprint);
     }
@@ -358,7 +363,7 @@ export default {
       if (url.pathname === "/api/studio/session") {
         return new Response(JSON.stringify({
           ok: true, session: "cloudflare_access_verified",
-          policy: "GRAPH_READ_VALIDATE_AND_REVIEW_ONLY", can_publish: false, can_run: false, can_review: true,
+          policy: "GRAPH_READ_VALIDATE_AND_REVIEW_ONLY", can_publish: false, can_run: false, can_review: true, can_save_drafts: true,
         }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
       }
       const scope = await browserRequestAllowed(request, route);
