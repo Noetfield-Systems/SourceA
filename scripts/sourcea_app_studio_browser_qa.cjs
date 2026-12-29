@@ -179,6 +179,15 @@ const sizes=[{name:'phone320',width:320,height:750},{name:'phone390',width:390,h
     await ctaPage.getByRole('link',{name:'Developer quickstart',exact:true}).click();
     await ctaPage.waitForURL(base+'/docs');
     if(!(await ctaPage.title()).includes('Docs & Quickstart'))throw Error('developer quickstart did not open actual staged docs');
+    // Existing docs sign-in stays direct, and all former proof/Forge role
+    // conflicts retain the developer destination after real hydration.
+    if(await ctaPage.locator('.ar-header-signin').getAttribute('href')!=='/auth/sign-in')throw Error('developer docs sign-in is not direct');
+    for(const [route,count,hydrated] of [['/sourcea/docs.html',2,false],['/sourcea/compare.html',2,true],['/sourcea/eval.html',2,true],['/sourcea/proof.html',2,true],['/sourcea/case-studies/agentgo.html',1,true],['/sourcea/case-studies/pureflow.html',1,true]]){
+      const ready=hydrated?ctaPage.waitForResponse(r=>r.url().endsWith('/sourcea/data/sourcea-landing-cta-v1.json')&&r.ok()):Promise.resolve();
+      const response=await ctaPage.goto(base+route,{waitUntil:'domcontentloaded'});if(response.status()!==200)throw Error('CTA source page missing: '+route);await ready;
+      await ctaPage.waitForFunction(({count})=>{const links=[...document.querySelectorAll('[data-sa-forge-cta]')];return links.length===count&&links.every(a=>a.getAttribute('href')==='/sourcea/forge/terminal'&&a.textContent.includes('Try Forge Terminal'));},{count});
+      if(await ctaPage.locator('[data-sa-proof-cta][href="/sourcea/forge/terminal"]').count())throw Error('developer link still tagged proof: '+route);
+    }
     await ctaPage.close();
     const journey = await browser.newPage();
     await offlineNetwork(journey);
