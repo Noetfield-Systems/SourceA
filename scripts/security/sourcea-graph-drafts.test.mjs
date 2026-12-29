@@ -43,7 +43,10 @@ test("owner draft durable exact replay, revision CAS, foreign read and foreign m
  const out=await Promise.all([dispatch(d,"POST","","alpha",update),dispatch(d,"POST","","alpha",different)]);
  assert.deepEqual(out.map(r=>r.status).sort(),[200,409]);
  assert.equal((await(await dispatch(d,"GET","/"+did)).json()).draft.revision,2);
- assert.equal((await dispatch(d,"POST","","alpha",update)).status,200);
+ const [winner,loser]=out[0].status===200?[update,different]:[different,update];
+ assert.equal((await dispatch(d,"POST","","alpha",winner)).status,200);
+ assert.equal((await dispatch(d,"POST","","alpha",loser)).status,409);
+ assert.equal((await(await dispatch(d,"GET","/"+did)).json()).draft.graph.title,winner.graph.title);
  assert.equal((await dispatch(d,"GET","","beta")).status,200);
  assert.equal((await(await dispatch(d,"GET","","beta")).json()).drafts.length,0);
 });
