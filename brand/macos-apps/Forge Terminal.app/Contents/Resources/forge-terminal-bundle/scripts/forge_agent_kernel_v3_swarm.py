@@ -51,6 +51,11 @@ class ForgeState(str, Enum):
     DONE = "DONE"
 
 
+def _successful_terminal_run(state: ForgeState, harness: dict[str, Any]) -> bool:
+    """Only a terminal DONE state with a passing verifier earns success."""
+    return state == ForgeState.DONE and isinstance(harness, dict) and harness.get("ok") is True
+
+
 SWARM_PLANNER = """You are the Forge Planner agent (swarm v3).
 Reply JSON only:
 {"tasks": ["step 1", "step 2", ...], "risks": ["..."], "repo_focus": ["paths or symbols"]}
@@ -631,7 +636,7 @@ def run_swarm_loop(
     elif state != ForgeState.DONE:
         state = ForgeState.FAILED if not critic_aggregate.get("approved") else ForgeState.DONE
 
-    success = state == ForgeState.DONE and harness.get("ok") is True
+    success = _successful_terminal_run(state, harness)
     if update_reputation:
         agent_ids = planner_agent_ids + [b.get("agent_id") for b in board.get("agent_bids") or [] if b.get("agent_id")]
         update_reputation(agent_ids=agent_ids[:8], success=success)
