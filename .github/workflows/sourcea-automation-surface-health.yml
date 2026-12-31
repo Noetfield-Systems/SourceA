@@ -3,9 +3,14 @@ name: SourceA automation surface health
 on:
   workflow_dispatch:
 
+concurrency:
+  group: sourcea-automation-surface-health
+  cancel-in-progress: false
+
 jobs:
   automation-surface-health:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4

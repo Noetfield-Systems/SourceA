@@ -2,9 +2,14 @@ name: history-content-guard-v1
 on:
   push:
   pull_request:
+concurrency:
+  group: history-content-guard-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   guard:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:

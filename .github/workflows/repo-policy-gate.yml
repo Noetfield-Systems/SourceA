@@ -38,11 +38,11 @@ permissions:
 
 concurrency:
   group: repo-policy-gate-${{ github.ref }}
-  cancel-in-progress: false
-
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   repo-policy-gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 

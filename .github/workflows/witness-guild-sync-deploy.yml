@@ -8,6 +8,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: witness-guild-sync-deploy
+  cancel-in-progress: false
+
 jobs:
   build-artifact:
     runs-on: ubuntu-24.04
