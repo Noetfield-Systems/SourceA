@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -65,21 +66,63 @@ def merge_plans(plans: list[dict[str, Any]], *, max_tasks: int = 8) -> list[str]
 
 
 def aggregate_critic_verdicts(verdicts: list[dict[str, Any]]) -> dict[str, Any]:
-    """Majority vote + mean score from parallel critics."""
+    """Strict-majority aggregation; missing, malformed or fallback critics never approve."""
     if not verdicts:
-        return {"approved": True, "score": 1.0, "method": "empty"}
-    approved_votes = sum(1 for v in verdicts if v.get("approved"))
-    scores = [float(v.get("score") or (1.0 if v.get("approved") else 0.0)) for v in verdicts]
-    mean_score = sum(scores) / max(len(scores), 1)
-    approved = approved_votes >= max(1, len(verdicts) // 2 + len(verdicts) % 2)
+        return {
+            "approved": False,
+            "score": 0.0,
+            "method": "empty-fail-closed",
+            "votes": 0,
+            "approved_votes": 0,
+            "issues": ["no_critic_verdicts"],
+        }
+
+    approved_votes = 0
+    scores: list[float] = []
     issues: list[str] = []
-    for v in verdicts:
-        issues.extend(v.get("issues") or [])
+    for verdict in verdicts:
+        if not isinstance(verdict, dict):
+            scores.append(0.0)
+            issues.append("invalid_critic_verdict")
+            continue
+
+        raw_score = verdict.get("score")
+        try:
+            score = float(raw_score) if raw_score is not None else float("nan")
+        except (TypeError, ValueError, OverflowError):
+            score = float("nan")
+
+        explicit_approval = verdict.get("approved") is True
+        fallback = verdict.get("fallback") is True
+        valid_score = math.isfinite(score) and 0.0 <= score <= 1.0
+        if not valid_score:
+            issues.append("invalid_or_missing_critic_score")
+            score = 0.0
+
+        if explicit_approval and not fallback and valid_score:
+            approved_votes += 1
+        elif fallback:
+            issues.append("critic_fallback_not_an_approval")
+        elif not explicit_approval:
+            issues.append("critic_not_approved")
+
+        scores.append(score)
+        raw_issues = verdict.get("issues")
+        if isinstance(raw_issues, list):
+            issues.extend(str(item)[:240] for item in raw_issues[:8])
+        elif raw_issues:
+            issues.append("invalid_critic_issues_shape")
+
+    quorum = len(verdicts) // 2 + 1
+    approved = approved_votes >= quorum
+    mean_score = sum(scores) / len(scores)
     return {
         "approved": approved,
         "score": round(mean_score, 3),
+        "method": "strict-majority",
         "votes": len(verdicts),
         "approved_votes": approved_votes,
+        "required_votes": quorum,
         "issues": issues[:12],
     }
 
