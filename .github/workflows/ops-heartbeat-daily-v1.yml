@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ops-heartbeat-daily
+  cancel-in-progress: false
+
 jobs:
   ops-heartbeat:
     runs-on: ubuntu-latest

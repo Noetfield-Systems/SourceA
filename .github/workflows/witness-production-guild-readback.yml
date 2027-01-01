@@ -10,6 +10,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: witness-production-guild-readback
+  cancel-in-progress: false
+
 jobs:
   web3-public-proof:
     runs-on: ubuntu-24.04

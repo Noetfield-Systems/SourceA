@@ -1,9 +1,14 @@
 name: sourcea-n8n-pulse-v1
 on:
   workflow_dispatch:
+concurrency:
+  group: sourcea-n8n-pulse
+  cancel-in-progress: false
+
 jobs:
   pulse:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: n8n + gates pulse

@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: kaizen-nightly
+  cancel-in-progress: false
+
 jobs:
   kaizen-nightly:
     runs-on: ubuntu-latest

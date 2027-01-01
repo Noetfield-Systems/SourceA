@@ -17,6 +17,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: sourcea-intake-truth-quality-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-24.04
