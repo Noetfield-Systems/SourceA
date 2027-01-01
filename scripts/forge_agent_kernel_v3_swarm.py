@@ -7,6 +7,7 @@ Law: Mac control plane · workspace-only · light index (no validator marathon).
 from __future__ import annotations
 
 import json
+import math
 import re
 import subprocess
 import sys
@@ -48,6 +49,11 @@ class ForgeState(str, Enum):
     VERIFYING = "VERIFYING"
     FAILED = "FAILED"
     DONE = "DONE"
+
+
+def _successful_terminal_run(state: ForgeState, harness: dict[str, Any]) -> bool:
+    """Only a terminal DONE state with a passing verifier earns success."""
+    return state == ForgeState.DONE and isinstance(harness, dict) and harness.get("ok") is True
 
 
 SWARM_PLANNER = """You are the Forge Planner agent (swarm v3).
@@ -262,18 +268,30 @@ def _planner_tasks(*, goal: str, intel: dict[str, Any], planner_id: int = 0) -> 
 
 
 def _review_task(*, goal: str, task: str, builder_out: dict[str, Any]) -> dict[str, Any]:
-    from model_dispatch import pick_roi_model  # noqa: WPS433
+    """Internal model critique only; unavailable/malformed output is never approval."""
+    try:
+        from model_dispatch import pick_roi_model  # noqa: WPS433
 
-    model = pick_roi_model("check")
-    user = f"Goal: {goal}\nTask: {task}\nBuilder: {json.dumps(builder_out)[:6000]}"
-    row = _llm_json(system=SWARM_REVIEWER, user=user, model=model, source="forge-swarm-reviewer")
-    if not row.get("ok"):
-        return {"approved": True, "issues": [], "fallback": True}
-    parsed = row["parsed"]
+        model = pick_roi_model("check")
+        user = f"Goal: {goal}\nTask: {task}\nBuilder: {json.dumps(builder_out)[:6000]}"
+        row = _llm_json(system=SWARM_REVIEWER, user=user, model=model, source="forge-swarm-reviewer")
+    except Exception:
+        return {"approved": False, "issues": ["review_unavailable"], "retry_hint": "", "fallback": True}
+
+    if not isinstance(row, dict) or row.get("ok") is not True:
+        return {"approved": False, "issues": ["review_unavailable"], "retry_hint": "", "fallback": True}
+
+    parsed = row.get("parsed")
+    if not isinstance(parsed, dict) or type(parsed.get("approved")) is not bool:
+        return {"approved": False, "issues": ["review_verdict_missing_or_invalid"], "retry_hint": "", "fallback": True}
+
+    raw_issues = parsed.get("issues")
+    issues = [str(item)[:240] for item in raw_issues[:8]] if isinstance(raw_issues, list) else []
+    retry_hint = parsed.get("retry_hint") if isinstance(parsed.get("retry_hint"), str) else ""
     return {
-        "approved": bool(parsed.get("approved", True)),
-        "issues": parsed.get("issues") or [],
-        "retry_hint": parsed.get("retry_hint") or "",
+        "approved": parsed["approved"],
+        "issues": issues,
+        "retry_hint": retry_hint,
         "model": model,
     }
 
@@ -347,24 +365,45 @@ def _run_builder_task(
 
 
 def _critic_swarm(*, goal: str, board: dict[str, Any], critic_id: int = 0) -> dict[str, Any]:
-    from model_dispatch import pick_roi_model  # noqa: WPS433
+    """Unavailable, malformed or invalid critic output is a negative verdict."""
+    try:
+        from model_dispatch import pick_roi_model  # noqa: WPS433
 
-    model = pick_roi_model("check")
-    snap = {
-        "tasks": board.get("tasks", [])[:8],
-        "artifacts": board.get("artifacts", [])[:5],
-        "logs": board.get("logs", [])[-5:],
-        "repo_graph_nodes": len((board.get("repo_graph") or {}).get("nodes") or []),
-    }
-    user = f"Goal: {goal}\nCritic #{critic_id}\nBlackboard: {json.dumps(snap)[:5000]}"
-    row = _llm_json(system=SWARM_CRITIC, user=user, model=model, source=f"forge-swarm-critic-{critic_id}")
-    if not row.get("ok"):
-        return {"approved": True, "score": 0.7, "issues": [], "fallback": True}
-    parsed = row["parsed"]
+        model = pick_roi_model("check")
+        snap = {
+            "tasks": board.get("tasks", [])[:8],
+            "artifacts": board.get("artifacts", [])[:5],
+            "logs": board.get("logs", [])[-5:],
+            "repo_graph_nodes": len((board.get("repo_graph") or {}).get("nodes") or []),
+        }
+        user = f"Goal: {goal}\nCritic #{critic_id}\nBlackboard: {json.dumps(snap)[:5000]}"
+        row = _llm_json(system=SWARM_CRITIC, user=user, model=model, source=f"forge-swarm-critic-{critic_id}")
+    except Exception:
+        return {"approved": False, "score": 0.0, "issues": ["critic_unavailable"], "critic_id": critic_id, "fallback": True}
+
+    if not isinstance(row, dict) or row.get("ok") is not True:
+        return {"approved": False, "score": 0.0, "issues": ["critic_unavailable"], "critic_id": critic_id, "fallback": True}
+
+    parsed = row.get("parsed")
+    if not isinstance(parsed, dict) or type(parsed.get("approved")) is not bool:
+        return {"approved": False, "score": 0.0, "issues": ["critic_verdict_missing_or_invalid"], "critic_id": critic_id, "fallback": True}
+
+    raw_score = parsed.get("score")
+    try:
+        score = float(raw_score)
+    except (TypeError, ValueError, OverflowError):
+        score = float("nan")
+    issues_raw = parsed.get("issues")
+    issues = [str(item)[:240] for item in issues_raw[:8]] if isinstance(issues_raw, list) else []
+    if not math.isfinite(score) or not 0.0 <= score <= 1.0:
+        return {"approved": False, "score": 0.0, "issues": issues + ["critic_score_invalid"], "critic_id": critic_id, "model": model, "fallback": True}
+    if parsed["approved"] is not True:
+        issues = issues or ["critic_not_approved"]
+
     return {
-        "approved": bool(parsed.get("approved", True)),
-        "score": float(parsed.get("score") or (1.0 if parsed.get("approved") else 0.3)),
-        "issues": parsed.get("issues") or [],
+        "approved": parsed["approved"],
+        "score": score,
+        "issues": issues,
         "critic_id": critic_id,
         "model": model,
     }
@@ -597,7 +636,7 @@ def run_swarm_loop(
     elif state != ForgeState.DONE:
         state = ForgeState.FAILED if not critic_aggregate.get("approved") else ForgeState.DONE
 
-    success = state == ForgeState.DONE or any(tr.get("builder", {}).get("ok") for tr in task_runs)
+    success = _successful_terminal_run(state, harness)
     if update_reputation:
         agent_ids = planner_agent_ids + [b.get("agent_id") for b in board.get("agent_bids") or [] if b.get("agent_id")]
         update_reputation(agent_ids=agent_ids[:8], success=success)

@@ -1,0 +1,47 @@
+name: Forge Swarm Reviewer Fail-Closed Regression
+
+on:
+  pull_request:
+    paths:
+      - "scripts/forge_agent_kernel_v3_swarm.py"
+      - "scripts/forge_swarm_blackboard_v1.py"
+      - "scripts/test_forge_swarm_review_fail_closed_v1.py"
+      - "brand/macos-apps/Forge Terminal.app/Contents/Resources/forge-terminal-bundle/scripts/forge_agent_kernel_v3_swarm.py"
+      - "brand/macos-apps/Forge Terminal.app/Contents/Resources/forge-terminal-bundle/scripts/forge_swarm_blackboard_v1.py"
+      - ".github/workflows/forge-swarm-review-fail-closed.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/forge_agent_kernel_v3_swarm.py"
+      - "scripts/forge_swarm_blackboard_v1.py"
+      - "scripts/test_forge_swarm_review_fail_closed_v1.py"
+      - "brand/macos-apps/Forge Terminal.app/Contents/Resources/forge-terminal-bundle/scripts/forge_agent_kernel_v3_swarm.py"
+      - "brand/macos-apps/Forge Terminal.app/Contents/Resources/forge-terminal-bundle/scripts/forge_swarm_blackboard_v1.py"
+      - ".github/workflows/forge-swarm-review-fail-closed.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fail-closed-tests:
+    name: Forge Swarm fail-closed regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out SourceA
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile canonical and bundled modules
+        run: >-
+          python -m py_compile
+          scripts/forge_agent_kernel_v3_swarm.py
+          scripts/forge_swarm_blackboard_v1.py
+          scripts/test_forge_swarm_review_fail_closed_v1.py
+          "brand/macos-apps/Forge Terminal.app/Contents/Resources/forge-terminal-bundle/scripts/forge_agent_kernel_v3_swarm.py"
+          "brand/macos-apps/Forge Terminal.app/Contents/Resources/forge-terminal-bundle/scripts/forge_swarm_blackboard_v1.py"
+      - name: Run fail-closed regression tests
+        run: python3 scripts/test_forge_swarm_review_fail_closed_v1.py
