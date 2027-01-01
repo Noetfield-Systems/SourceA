@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from pre_llm.context_packet.schema import LAW_DOC, SHIPPED_PRODUCERS
+from pre_llm.context_packet.schema import FIELD_PRODUCERS, LAW_DOC, _section_populated
 
 
 def _artifact_map() -> dict[str, str]:
@@ -47,18 +47,55 @@ def _artifact_map() -> dict[str, str]:
     }
 
 
+def _section_has_payload(section: str, value: Any) -> bool:
+    if not isinstance(value, dict):
+        return False
+    if section in {
+        "intent", "code", "dependencies", "ranking", "plan",
+        "compression", "compressed_context", "constraints", "provenance",
+    }:
+        return _section_populated({section: value}, section)
+    return any(
+        bool(item)
+        for key, item in value.items()
+        if key not in {"producer", "generated_at", "source_ref"}
+    )
+
+
 def build_provenance(
     *,
     task_id: str,
     input_text: str,
     repo_root: str,
     assembled_at: str,
+    packet: dict[str, Any],
 ) -> dict[str, Any]:
-    steps = sorted(SHIPPED_PRODUCERS | {"D15"})
+    """Record only producers whose packet sections actually contain data."""
+    steps: set[str] = {"D15"}
+    for section, allowed in FIELD_PRODUCERS.items():
+        if section == "provenance":
+            continue
+        value = packet.get(section)
+        if not _section_has_payload(section, value):
+            continue
+        producer = value.get("producer") if isinstance(value, dict) else None
+        if not isinstance(producer, str) or not producer.strip():
+            # Do not fabricate provenance for a populated section.
+            continue
+        declared = {part.strip() for part in producer.split(",") if part.strip()}
+        if declared and declared.issubset(set(allowed)):
+            steps.update(declared)
+
+    ordered_steps = sorted(steps)
     artifacts = _artifact_map()
-    present = {k: v for k, v in artifacts.items() if k in steps and Path(v).is_file()}
+    present = {
+        key: value
+        for key, value in artifacts.items()
+        if key in steps and Path(value).is_file()
+    }
     return {
-        "producer_steps": steps,
+        "producer": "D15",
+        "producer_steps": ordered_steps,
         "artifacts": present,
         "assembler": "D15",
         "task_id": task_id,

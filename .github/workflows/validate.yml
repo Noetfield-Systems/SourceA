@@ -48,6 +48,11 @@ jobs:
       - name: Repo boundary policy
         run: python3 scripts/check_sourcea_repo_policy.py
 
+      # Mode A conformance suite (D3/D4/D5/D6/D10 packet gate):
+      # deterministic, credential-free, no network/model calls.
+      - name: pre_llm conformance tests
+        run: python3 -m unittest discover -s scripts/pre_llm/conformance/tests -v
+
       - name: n8n workflow JSON parse + required keys
         run: |
           python3 - <<'PY'
