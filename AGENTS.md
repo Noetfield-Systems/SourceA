@@ -1,3 +1,8 @@
+# P0 — Noetfield Strategic Alignment Directive v1.0 (2026-12-10)
+Apply the corporate [Strategic Alignment Directive](STRATEGIC_DIRECTIVE.md) for portfolio positioning, shared infrastructure, PQC strategy, capital/revenue discipline, and relevant cross-company priorities. Apply product-specific clauses only where relevant. Preserve independent venture identity, authority, data, credentials, treasury, and scope. Evidence verifies outcomes; it is not an artificial authorization barrier.
+
+---
+
 ## P0 — Frontier tool-assisted reasoning (2026-11-30)
 Apply the [canonical Frontier Engineering Instruments standard](https://github.com/Noetfield-Systems/sina-governance-SSOT/blob/main/SG-Canonical-Library/noetfield-library/P0-DOCTRINE/FRONTIER_ENGINEERING_INSTRUMENTS_v1.md) ([change PR](https://github.com/Noetfield-Systems/sina-governance-SSOT/pull/163)). Agent owns reasoning, hypotheses, experimental design, tool choice, interpretation and decisions; callable machines execute bounded technical operations. In the existing Brain/decision flow use appropriate solvers, statistical inference, information retrieval, semantic/graph/causal tools, simulation and experiment evaluators; compare against reference implementations, preserve units, assumptions, uncertainty, counterevidence and reproducibility. Tool results are not policy, permissions, causal proof or customer proof. Preserve the existing Chess reasoning method and authority; no additional gate, planner or runtime. For P0 product discovery, use instruments on real evidence to investigate ten independent prospects with the same acute pain; do not assume a product or conflate problem, solution and commercial evidence.
 
