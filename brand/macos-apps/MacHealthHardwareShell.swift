@@ -11,6 +11,21 @@ import Darwin
 struct ProcessFamily:Identifiable {var id:String;var count:Int;var rssGiB:Double}
 struct VMReadback {var used:Double;var reclaimable:Double;var wired:Double;var compressorPhysical:Double;var compressorLogical:Double;var fileBacked:Double;var anonymous:Double}
 struct GPUReadback {var utilization:Double?;var allocated:Double?;var inUse:Double?}
+// Metadata-only consumer of the existing LOCAL-SYSTEMS Hermes observer. The
+// SQLite admission state, device pressure and actual inference state are
+// independent evidence planes; never infer one from the other.
+struct HermesAdmission:Identifiable {
+    let id:String;let name:String;let profile:String;let source:String;let model:String?;let effort:String?
+    let tools:Int?;let input:Int?;let output:Int?;let lastAt:Date?
+}
+struct HermesInference {
+    let observedAt:Date;let runtime:String?;let residentModel:String?;let residentCount:Int?;let processingSlots:Int?
+    let configuredSlots:Int?;let queuedRequests:Int?;let outputTokensPerSecond:Double?;let promptTokensPerSecond:Double?
+}
+struct HermesReadback {
+    let observedAt:Date;let profiles:Int;let partial:Bool;let active:[HermesAdmission]
+    let inference:HermesInference?
+}
 final class NoHardwareRedirect:NSObject,URLSessionTaskDelegate {
     func urlSession(_ session:URLSession,task:URLSessionTask,willPerformHTTPRedirection response:HTTPURLResponse,newRequest request:URLRequest,completionHandler:@escaping(URLRequest?)->Void){completionHandler(nil)}
 }
@@ -22,6 +37,7 @@ struct Metrics {
     var mlxOwnerPID: Int?; var mlxPID: Int?; var mlxRSS: Double?; var mlxModel: String?; var mlxEndpoint = false
     var ollamaModels: [String]?;var ollamaOwnerPID:Int?;var ollamaSize:Double?;var ollamaGPUSize:Double?;var ollamaContext:Int?;var mlxListener:Bool?;var engineStatus = "UNKNOWN"
     var oldGuardReceipt = "UNKNOWN"
+    var hermes:HermesReadback?
 }
 enum Probe {
     static let home=FileManager.default.homeDirectoryForCurrentUser
@@ -178,13 +194,61 @@ enum Probe {
     }
     static func classify(mlxPID:Int?,mlxRSS:Double?,mlxEndpoint:Bool,ollamaModels:[String]?,mlxListener:Bool?=nil)->String {
         if mlxPID != nil && mlxRSS != nil && mlxEndpoint,let models=ollamaModels {
-            return models.isEmpty ? "ONE ENGINE OBSERVED" : "OVERLAP · TWO ENGINES"
+            return models.isEmpty ? "MLX PROCESS + ENDPOINT OBSERVED · RESIDENCY UNKNOWN" : "POSSIBLE OVERLAP · OLLAMA RESIDENT + MLX ENDPOINT"
         }
         if let models=ollamaModels,!models.isEmpty {if mlxListener==true{return "POSSIBLE OVERLAP · PORT 8080 LISTENING"};if mlxListener==false{return "OLLAMA RESIDENT · MLX LISTENER ABSENT"};if mlxPID==nil && !mlxEndpoint{return "OLLAMA RESIDENT · MLX UNKNOWN"}}
         return "UNKNOWN"
     }
+    static func boundedInt(_ x:Any?,max:Int=1_000_000_000)->Int? {
+        guard let n=number(x,max:Double(max)),n.rounded(.towardZero)==n else{return nil}; return Int(n)
+    }
+    static func safeLabel(_ x:Any?,max:Int=120)->String? {
+        guard let s=x as? String,!s.isEmpty,s.count<=max,s.range(of:#"^[A-Za-z0-9 _./:();–—+→\-]+$"#,options:.regularExpression) != nil else{return nil};return s
+    }
+    static func fresh(_ at:Date,now:Date=Date(),maxAge:Double=45)->Bool {
+        let age=now.timeIntervalSince(at);return age >= -3 && age <= maxAge
+    }
+    static func parseHermes(_ raw:[String:Any],now:Date=Date())->HermesReadback? {
+        guard raw["source"] as? String=="canonical existing Hermes SQLite telemetry; no transcript",
+              let stamp=time(raw["observed_at"]),fresh(stamp,now:now),
+              let profiles=raw["profiles"] as? [[String:Any]],profiles.count<=64,
+              let sessions=raw["sessions"] as? [[String:Any]],sessions.count<=3000 else{return nil}
+        let partial=profiles.contains{ $0["read_status"] as? String=="unavailable" }
+        var active:[HermesAdmission]=[];var seen=Set<String>()
+        for row in sessions where row["status"] as? String=="started" {
+            guard let sid=safeLabel(row["id"],max:128),seen.insert(sid).inserted,
+                  let profile=safeLabel(row["profile"],max:80),let source=safeLabel(row["source"],max:32) else{return nil}
+            active.append(HermesAdmission(id:sid,name:safeLabel(row["name"]) ?? "Native session",
+                profile:profile,source:source,model:safeLabel(row["model"]),effort:safeLabel(row["effort"],max:40),
+                tools:boundedInt(row["tools"]),input:boundedInt(row["input_tokens"]),
+                output:boundedInt(row["output_tokens"]),lastAt:time(row["last_at"])))
+        }
+        var physical:HermesInference?
+        if let i=raw["inference"] as? [String:Any],i["status"] as? String=="OBSERVED",let at=time(i["observed_at"]),fresh(at,now:now,maxAge:30) {
+            let processing=boundedInt(i["processing_slots"],max:4096)
+            let configured=boundedInt(i["configured_slots"],max:4096)
+            // Reject inconsistent source counts rather than clipping.
+            if processing==nil || configured==nil || processing!<=configured! {
+                physical=HermesInference(observedAt:at,runtime:safeLabel(i["runtime"]),residentModel:safeLabel(i["resident_model"]),residentCount:boundedInt(i["resident_count"],max:4096),
+                    processingSlots:processing,configuredSlots:configured,queuedRequests:boundedInt(i["queued_requests"],max:1_000_000),
+                    outputTokensPerSecond:number(i["aggregate_generated_tokens_per_wall_second"],max:1_000_000),promptTokensPerSecond:number(i["prompt_tokens_per_second_reported"],max:1_000_000))
+            }
+        }
+        return HermesReadback(observedAt:stamp,profiles:profiles.count,partial:partial,active:active.sorted{$0.id<$1.id},inference:physical)
+    }
+    static func outputRate(previous:HermesReadback?,current:HermesReadback?,id:String)->Double? {
+        guard let p=previous,let c=current,let a=p.active.first(where:{$0.id==id}),let b=c.active.first(where:{$0.id==id}),
+              a.model != nil,a.model==b.model,let old=a.output,let new=b.output,new>=old else{return nil}
+        let elapsed=c.observedAt.timeIntervalSince(p.observedAt);guard (1...90).contains(elapsed) else{return nil}
+        return Double(new-old)/elapsed
+    }
+    static func swapRate(previous:Metrics?,current:Metrics)->Double? {
+        guard let p=previous,let old=p.swap,let new=current.swap else{return nil}
+        let elapsed=current.observed.timeIntervalSince(p.observed);guard (1...90).contains(elapsed) else{return nil}
+        return (new-old)*60/elapsed // GiB/min, negative means swap footprint shrank
+    }
     static func safeReceipt(_ m:Metrics)->[String:Any] {
-        var receipt:[String:Any]=["schema":"mac-health.hardware-readback.v4.3","observedAt":iso.string(from:m.observed),"guardSampleAt":m.ownerAt.map{iso.string(from:$0)} as Any? ?? NSNull(),"chip":m.chip,"machine":m.model,"memoryGiB":m.memory as Any? ?? NSNull(),"cpuSource":m.cpuSource,"memorySource":m.memorySource,"cpuBusyPct":m.cpu as Any? ?? NSNull(),"gpuDevicePct":m.gpu as Any? ?? NSNull(),"gpuAllocatedGiB":m.gpuAllocated as Any? ?? NSNull(),"gpuInUseGiB":m.gpuInUse as Any? ?? NSNull(),"families":m.families.map{$0.map{["family":$0.id,"count":$0.count,"rssGiB":$0.rssGiB] as [String:Any]}} as Any? ?? NSNull(),"memoryUsedGiB":m.ramUsed as Any? ?? NSNull(),"memoryFreeGiB":m.ramFree as Any? ?? NSNull(),"memoryPressure":m.pressure as Any? ?? NSNull(),"swapUsedGiB":m.swap as Any? ?? NSNull(),"thermal":m.thermal,"power":m.power,"mlxOwnerPID":m.mlxOwnerPID as Any? ?? NSNull(),"mlxPID":m.mlxPID as Any? ?? NSNull(),"mlxRSSGiB":m.mlxRSS as Any? ?? NSNull(),"mlxModel":m.mlxModel as Any? ?? NSNull(),"ollamaResidentModels":m.ollamaModels as Any? ?? NSNull(),"engineStatus":m.engineStatus,"oldGuardE2E":m.oldGuardReceipt,"readOnly":true,"autoClosingEnabled":false]
+        var receipt:[String:Any]=["schema":"mac-health.hardware-readback.v4.4.1","observedAt":iso.string(from:m.observed),"guardSampleAt":m.ownerAt.map{iso.string(from:$0)} as Any? ?? NSNull(),"chip":m.chip,"machine":m.model,"memoryGiB":m.memory as Any? ?? NSNull(),"cpuSource":m.cpuSource,"memorySource":m.memorySource,"cpuBusyPct":m.cpu as Any? ?? NSNull(),"gpuDevicePct":m.gpu as Any? ?? NSNull(),"gpuAllocatedGiB":m.gpuAllocated as Any? ?? NSNull(),"gpuInUseGiB":m.gpuInUse as Any? ?? NSNull(),"families":m.families.map{$0.map{["family":$0.id,"count":$0.count,"rssGiB":$0.rssGiB] as [String:Any]}} as Any? ?? NSNull(),"memoryUsedGiB":m.ramUsed as Any? ?? NSNull(),"memoryFreeGiB":m.ramFree as Any? ?? NSNull(),"memoryPressure":m.pressure as Any? ?? NSNull(),"swapUsedGiB":m.swap as Any? ?? NSNull(),"thermal":m.thermal,"power":m.power,"mlxOwnerPID":m.mlxOwnerPID as Any? ?? NSNull(),"mlxPID":m.mlxPID as Any? ?? NSNull(),"mlxRSSGiB":m.mlxRSS as Any? ?? NSNull(),"mlxModel":m.mlxModel as Any? ?? NSNull(),"ollamaResidentModels":m.ollamaModels as Any? ?? NSNull(),"engineStatus":m.engineStatus,"oldGuardE2E":m.oldGuardReceipt,"readOnly":true,"autoClosingEnabled":false]
         receipt["rssOverlapsUnifiedAllocations"]=true
         receipt["actualTemperature"]="UNKNOWN"
         receipt["actualPowerWatts"]="UNKNOWN"
@@ -193,6 +257,27 @@ enum Probe {
         receipt["ollamaGPUSizeGiB"]=m.ollamaGPUSize as Any? ?? NSNull()
         receipt["ollamaContext"]=m.ollamaContext as Any? ?? NSNull()
         receipt["mlxListener"]=m.mlxListener as Any? ?? NSNull()
+        receipt["mlxEndpointIsNotResidencyProof"]=true
+        receipt["rootDiskUsedPct"]=m.disk as Any? ?? NSNull()
+        if let h=m.hermes {
+            var ai:[String:Any]=["source":"LOCAL-SYSTEMS Hermes observer /api/live",
+                "observedAt":iso.string(from:h.observedAt),"activeNativeAdmissions":h.active.count,
+                "profilesObserved":h.profiles,"partialProfileRead":h.partial,
+                "runtimeEvidenceIsSeparate":true,"sessionOutputCountersAreNotInstantaneousRate":true]
+            ai["sessionCounters"]=h.active.map{ a in
+                ["sessionShortID":String(a.id.prefix(22)),"name":a.name,"profile":a.profile,"source":a.source,
+                    "model":a.model as Any? ?? NSNull(),"effort":a.effort as Any? ?? NSNull(),
+                    "tools":a.tools as Any? ?? NSNull(),"inputTokens":a.input as Any? ?? NSNull(),
+                    "outputTokens":a.output as Any? ?? NSNull(),"lastActivityAt":a.lastAt.map{iso.string(from:$0)} as Any? ?? NSNull()] as [String:Any]
+            }
+            if let i=h.inference {
+                ai["inference"]=["observedAt":iso.string(from:i.observedAt),"runtime":i.runtime as Any? ?? NSNull(),
+                    "residentModel":i.residentModel as Any? ?? NSNull(),"residentCount":i.residentCount as Any? ?? NSNull(),"processingSlots":i.processingSlots as Any? ?? NSNull(),
+                    "configuredSlots":i.configuredSlots as Any? ?? NSNull(),"queuedRequests":i.queuedRequests as Any? ?? NSNull(),
+                    "outputTokensPerSecond":i.outputTokensPerSecond as Any? ?? NSNull(),"promptTokensPerSecond":i.promptTokensPerSecond as Any? ?? NSNull()] as [String:Any]
+            } else {ai["inference"]=NSNull()}
+            receipt["hermes"]=ai
+        } else {receipt["hermes"]=NSNull()}
         if let vm=m.vm {
             receipt["vm"]=["usedGiB":vm.used,"reclaimableGiB":vm.reclaimable,"wiredGiB":vm.wired,"compressorPhysicalGiB":vm.compressorPhysical,"compressorLogicalGiB":vm.compressorLogical,"fileBackedGiB":vm.fileBacked,"anonymousGiB":vm.anonymous]
         } else {receipt["vm"]=NSNull()}
@@ -229,6 +314,7 @@ enum Probe {
         if let pid=m.mlxPID {m.mlxRSS=rss(pid)}
         async let mlx=get("http://127.0.0.1:8080/v1/models")
         async let ollama=get("http://127.0.0.1:11434/api/ps")
+        async let hermes=get("http://127.0.0.1:18645/api/live")
         if let result=await mlx,let rows=result["data"] as? [[String:Any]],rows.count==1,let id=rows.first?["id"] as? String,let name=basename(id){m.mlxEndpoint=true;m.mlxModel=name}
         if let response=await ollama,let rows=response["models"] as? [[String:Any]] {
             let names=rows.compactMap{row in ((row["name"] ?? row["model"]) as? String).flatMap(basename)}
@@ -236,7 +322,17 @@ enum Probe {
                 if rows.count==1,let row=rows.first {m.ollamaSize=number(row["size"]).map{$0/1_073_741_824};m.ollamaGPUSize=number(row["size_vram"]).map{$0/1_073_741_824};m.ollamaContext=row["context_length"] as? Int}
             }
         }
+        if let observed=await hermes {m.hermes=parseHermes(observed)}
         m.engineStatus=classify(mlxPID:m.mlxPID,mlxRSS:m.mlxRSS,mlxEndpoint:m.mlxEndpoint,ollamaModels:m.ollamaModels,mlxListener:m.mlxListener)
+        if let h=m.hermes,let i=h.inference,i.residentModel != nil {
+            if m.ollamaModels?.isEmpty==false {
+                m.engineStatus="OVERLAP · HERMES + OLLAMA RESIDENT"
+            } else if m.mlxListener==true {
+                m.engineStatus="HERMES RESIDENT · MLX ENDPOINT PRESENT, RESIDENCY UNKNOWN"
+            } else if m.ollamaModels?.isEmpty==true && m.mlxListener==false {
+                m.engineStatus="HERMES RESIDENT · OLLAMA UNLOADED · MLX LISTENER ABSENT"
+            } else {m.engineStatus="HERMES RESIDENT · OTHER ENGINE STATUS INCOMPLETE"}
+        }
         m.observed=Date();return m
     }
 }
@@ -251,12 +347,12 @@ enum Probe {
         guard !loading,(force || NSApp.isActive),previous.map({Date().timeIntervalSince($0)>10}) ?? true else{return}
         loading=true;previous=Date()
         Task{let next=await Task.detached(priority:.utility){await Probe.sample()}.value
-            let key="\(next.mlxPID.map(String.init) ?? "?")|\(next.mlxModel ?? "?")|\(next.ollamaModels?.joined(separator:",") ?? "?")"
+            let key="\(next.mlxPID.map(String.init) ?? "?")|\(next.mlxModel ?? "?")|\(next.ollamaModels?.joined(separator:",") ?? "?")|\(next.hermes?.inference?.residentModel ?? "?")"
             if identity != key {events.insert(next.observed.formatted(date:.omitted,time:.standard)+" · "+next.engineStatus+" · "+(next.mlxModel ?? "MLX unknown")+" · Ollama "+(next.ollamaModels.map{$0.isEmpty ? "unloaded":$0.joined(separator:", ")} ?? "unknown"),at:0);events=Array(events.prefix(12));identity=key}
             sample=next;history.append(next);
             // One replace-only, private launch proof. No background telemetry store.
             if history.count==1 {
-                let folder=Probe.home.appendingPathComponent("Library/Application Support/MacHealthHardwareV43",isDirectory:true)
+                let folder=Probe.home.appendingPathComponent("Library/Application Support/MacHealthHardwareV441",isDirectory:true)
                 if (try? FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])) != nil,
                    let data=try? JSONSerialization.data(withJSONObject:Probe.safeReceipt(next),options:[.sortedKeys,.prettyPrinted]) {
                     let url=folder.appendingPathComponent("launch-readback.json")
@@ -285,19 +381,56 @@ struct HardwareDashboard:View {
     private let timer=Timer.publish(every:15,on:.main,in:.common).autoconnect()
     var m:Metrics{model.sample}
     func pct(_ v:Double?)->String{v.map{String(format:"%.0f%%",$0)} ?? "UNKNOWN"}
-    func gb(_ v:Double?)->String{v.map{String(format:"%.1f GB",$0)} ?? "UNKNOWN"}
+    func gb(_ v:Double?)->String{v.map{String(format:"%.1f GiB",$0)} ?? "UNKNOWN"}
+    func count(_ n:Int?)->String{n.map(String.init) ?? "UNKNOWN"}
+    func rate(_ v:Double?)->String{v.map{String(format:"%.1f tok/s",$0)} ?? "UNKNOWN"}
+    var prior:Metrics?{model.history.count>=2 ? model.history[model.history.count-2]:nil}
+    var swapTrend:String{Probe.swapRate(previous:prior,current:m).map{String(format:"%+.2f GiB/min",$0)} ?? "Trend awaiting next sample"}
+    var hermesRate:String {
+        guard let h=m.hermes,!h.active.isEmpty else{return "UNKNOWN"}
+        let rates=h.active.compactMap{Probe.outputRate(previous:prior?.hermes,current:h,id:$0.id)}
+        guard !rates.isEmpty else{return "UNKNOWN"}
+        return String(format:"%.1f tok/s · %d/%d counters",rates.reduce(0,+),rates.count,h.active.count)
+    }
     var overlap:Bool{m.engineStatus.contains("OVERLAP")}
     var body:some View {
         ScrollView{VStack(alignment:.leading,spacing:20){
-            HStack(alignment:.top){VStack(alignment:.leading,spacing:5){Label("MAC HEALTH GUARD  /  HARDWARE 4.3",systemImage:"waveform.path.ecg").font(.caption.weight(.bold)).foregroundStyle(.blue);Text("Machine overview").font(.system(size:33,weight:.bold,design:.rounded));Text("\(m.chip) · \(m.model) · \(gb(m.memory)) unified memory").foregroundStyle(.secondary)}
+            HStack(alignment:.top){VStack(alignment:.leading,spacing:5){Label("MAC HEALTH GUARD  /  HARDWARE 4.4.1",systemImage:"waveform.path.ecg").font(.caption.weight(.bold)).foregroundStyle(.blue);Text("Machine overview").font(.system(size:33,weight:.bold,design:.rounded));Text("\(m.chip) · \(m.model) · \(gb(m.memory)) unified memory").foregroundStyle(.secondary)}
                 Spacer();VStack(alignment:.trailing){Button{model.refresh(force:true)}label:{Label(model.loading ? "Refreshing":"Refresh",systemImage:"arrow.clockwise")}.disabled(model.loading);Text("Local, read-only · quiet").font(.caption).foregroundStyle(.secondary)}}
-            HStack{Image(systemName:overlap ? "exclamationmark.triangle.fill":"shield.lefthalf.filled");Text(m.engineStatus).fontWeight(.semibold);Spacer();Text(overlap ? "Overlap observed; no automatic action":"Foreground readback only").font(.caption)}.padding(13).background((overlap ? Color.orange:Color.blue).opacity(0.14),in:RoundedRectangle(cornerRadius:11))
+            HStack{Image(systemName:overlap ? "exclamationmark.triangle.fill":"shield.lefthalf.filled");Text(m.engineStatus).fontWeight(.semibold);Spacer();Text(overlap ? "Overlap signal; no automatic action":"Foreground readback only").font(.caption)}.padding(13).background((overlap ? Color.orange:Color.blue).opacity(0.14),in:RoundedRectangle(cornerRadius:11))
             LazyVGrid(columns:[GridItem(.adaptive(minimum:190),spacing:12)],spacing:12){
                 MetricCard(title:"CPU utilization",value:pct(m.cpu),sub:m.cpuSource,icon:"cpu",tint:.blue,history:model.history.map{$0.cpu})
                 MetricCard(title:"GPU utilization",value:pct(m.gpu),sub:"IOAccelerator · device utilization",icon:"sparkle",tint:.purple,history:model.history.map{$0.gpu})
                 MetricCard(title:"Unified memory used",value:gb(m.ramUsed),sub:m.memorySource+" · free/reclaimable "+gb(m.ramFree),icon:"memorychip",tint:.teal,history:model.history.map{$0.ramUsed},ceiling:m.memory ?? 48)
-                MetricCard(title:"Swap used",value:gb(m.swap),sub:"Darwin vm.swapusage · actual",icon:"arrow.up.arrow.down",tint:.orange,history:model.history.map{$0.swap},ceiling:max(1,model.history.compactMap{$0.swap}.max() ?? 1))
+                MetricCard(title:"Swap used",value:gb(m.swap),sub:"Darwin vm.swapusage · "+swapTrend,icon:"arrow.up.arrow.down",tint:.orange,history:model.history.map{$0.swap},ceiling:max(1,model.history.compactMap{$0.swap}.max() ?? 1))
             }
+            VStack(alignment:.leading,spacing:12){
+                HStack{VStack(alignment:.leading,spacing:4){Text("Local AI workloads").font(.title2.weight(.semibold));Text("Native session admissions and physical inference are independently observed.").font(.caption).foregroundStyle(.secondary)};Spacer();Link("Live Hermes monitor",destination:URL(string:"http://127.0.0.1:18645/")!)}
+                if let h=m.hermes {
+                    Label(h.partial ? "PARTIAL PROFILE READ · observed counts only":"SESSION READBACK · fresh",systemImage:h.partial ? "exclamationmark.triangle":"checkmark.circle").font(.caption.weight(.semibold)).foregroundStyle(h.partial ? Color.orange:Color.green)
+                    LazyVGrid(columns:[GridItem(.adaptive(minimum:165),spacing:12)],spacing:12){
+                        MetricCard(title:"Native active admissions",value:String(h.active.count),sub:"\(h.profiles) profiles observed · not physical slots",icon:"person.2",tint:.blue)
+                        MetricCard(title:"Processing slots",value:count(h.inference?.processingSlots),sub:"Configured "+count(h.inference?.configuredSlots)+" · queued "+count(h.inference?.queuedRequests),icon:"cpu.fill",tint:.purple)
+                        MetricCard(title:"Engine output",value:rate(h.inference?.outputTokensPerSecond),sub:"Aggregate generated tokens / wall second",icon:"speedometer",tint:.teal)
+                        MetricCard(title:"Engine prefill",value:rate(h.inference?.promptTokensPerSecond),sub:"Prompt rate reported by native runtime",icon:"text.append",tint:.teal)
+                    }
+                    HStack{VStack(alignment:.leading,spacing:4){Text("Resident model / runtime").font(.caption).foregroundStyle(.secondary);Text(h.inference?.residentModel ?? "Residency UNKNOWN").font(.headline);Text((h.inference?.runtime ?? "Physical runtime UNKNOWN")+" · "+count(h.inference?.residentCount)+" resident").font(.caption).foregroundStyle(.secondary)};Spacer();VStack(alignment:.trailing,spacing:4){Text("Session output counters").font(.caption).foregroundStyle(.secondary);Text(hermesRate).font(.headline.monospacedDigit());Text("Observed interval rate · not engine decode").font(.caption).foregroundStyle(.secondary)}}
+                    if h.active.isEmpty {Text("No active native admission observed").foregroundStyle(.secondary)}
+                    ForEach(h.active){a in
+                        VStack(alignment:.leading,spacing:6){
+                            HStack{Text(a.name).font(.headline);Spacer();Text(a.effort ?? "Effort UNKNOWN").font(.caption).foregroundStyle(.secondary)}
+                            Text("\(a.profile) · \(a.source) · \(String(a.id.prefix(22)))… · \(a.model ?? "Model UNKNOWN")").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            HStack(spacing:15){Text(count(a.tools)+" tools");Text(count(a.input)+" input");Text(count(a.output)+" output");Spacer();Text(rate(Probe.outputRate(previous:prior?.hermes,current:h,id:a.id))+" interval")}
+                                .font(.caption.monospacedDigit())
+                            Text("Last session activity: "+(a.lastAt.map{$0.formatted(date:.abbreviated,time:.standard)} ?? "UNKNOWN")).font(.caption2).foregroundStyle(.secondary)
+                        }.padding(11).frame(maxWidth:.infinity,alignment:.leading).background(.thinMaterial,in:RoundedRectangle(cornerRadius:10))
+                    }
+                    Text("Session snapshot "+h.observedAt.formatted(date:.omitted,time:.standard)+" · physical inference "+(h.inference.map{$0.observedAt.formatted(date:.omitted,time:.standard)} ?? "UNKNOWN")).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Label("Hermes unavailable or stale · no session or slot claim",systemImage:"exclamationmark.circle").foregroundStyle(.orange)
+                    Text("Hardware metrics remain available. The observer is read-only; no attempt is made to start or stop an engine.").font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding(16).background(Color.blue.opacity(0.055),in:RoundedRectangle(cornerRadius:14))
             Text("Unified memory · actual contributors").font(.title2.weight(.semibold))
             LazyVGrid(columns:[GridItem(.adaptive(minimum:150),spacing:12)],spacing:12){
                 MetricCard(title:"GPU allocated",value:gb(m.gpuAllocated),sub:"Whole device · shared unified memory",icon:"memorychip",tint:.purple)
@@ -334,14 +467,14 @@ struct HardwareDashboard:View {
     }
 }
 struct MacHealthHardwareApp:App {
-    var body:some Scene {WindowGroup("Mac Health Guard · Hardware 4.3"){HardwareDashboard()}.defaultSize(width:1080,height:900)}
+    var body:some Scene {WindowGroup("Mac Health Guard · Hardware 4.4.1"){HardwareDashboard()}.defaultSize(width:1080,height:900)}
 }
 
 @main struct HardwareEntry {
     @MainActor static func main() async {
         if CommandLine.arguments.contains("--self-test") {
-            precondition(Probe.classify(mlxPID:1,mlxRSS:1,mlxEndpoint:true,ollamaModels:["fixture"])=="OVERLAP · TWO ENGINES")
-            precondition(Probe.classify(mlxPID:1,mlxRSS:1,mlxEndpoint:true,ollamaModels:[])=="ONE ENGINE OBSERVED")
+            precondition(Probe.classify(mlxPID:1,mlxRSS:1,mlxEndpoint:true,ollamaModels:["fixture"])=="POSSIBLE OVERLAP · OLLAMA RESIDENT + MLX ENDPOINT")
+            precondition(Probe.classify(mlxPID:1,mlxRSS:1,mlxEndpoint:true,ollamaModels:[])=="MLX PROCESS + ENDPOINT OBSERVED · RESIDENCY UNKNOWN")
             precondition(Probe.classify(mlxPID:1,mlxRSS:1,mlxEndpoint:true,ollamaModels:nil)=="UNKNOWN")
             precondition(Probe.classify(mlxPID:nil,mlxRSS:nil,mlxEndpoint:true,ollamaModels:[])=="UNKNOWN")
             precondition(Probe.classify(mlxPID:nil,mlxRSS:nil,mlxEndpoint:false,ollamaModels:["fixture"])=="OLLAMA RESIDENT · MLX UNKNOWN")
@@ -353,9 +486,37 @@ struct MacHealthHardwareApp:App {
             precondition(groups.first{$0.id=="Chrome"}?.count==2 && groups.first{$0.id=="Chrome"}?.rssGiB==1.5)
             precondition(Probe.parseFamilies("invalid process row")==nil)
             precondition(Probe.classify(mlxPID:nil,mlxRSS:nil,mlxEndpoint:false,ollamaModels:["fixture"],mlxListener:false)=="OLLAMA RESIDENT · MLX LISTENER ABSENT")
+            let now=Date(),stamp=Probe.frac.string(from:now)
+            let data:[String:Any]=["observed_at":stamp,"source":"canonical existing Hermes SQLite telemetry; no transcript","profiles":[["name":"default","sessions":4]],
+                "sessions":[["id":"local-fixture","name":"Mission Fixture","profile":"default","source":"gui","status":"started","model":"Qwen4-35B-A3B","output_tokens":60,"last_at":stamp,"tools":2],
+                            ["id":"local-ended","profile":"default","source":"cli","status":"ended","output_tokens":999]],
+                "inference":["observed_at":stamp,"status":"OBSERVED","runtime":"llama.cpp Metal","resident_model":"Qwen4-35B-A3B","processing_slots":4,"configured_slots":4,"queued_requests":0]]
+            precondition(Probe.safeLabel("High wire; XHigh deferred",max:40)=="High wire; XHigh deferred")
+            let h=Probe.parseHermes(data,now:now)!
+            precondition(h.active.count==1 && h.inference?.processingSlots==4 && h.active.first?.output==60)
+            var missing=data;missing.removeValue(forKey:"inference")
+            precondition(Probe.parseHermes(missing,now:now)?.inference==nil)
+            var stale=data;stale["observed_at"]=Probe.frac.string(from:now.addingTimeInterval(-60))
+            precondition(Probe.parseHermes(stale,now:now)==nil)
+            var staleEngine=data;staleEngine["inference"]=["observed_at":Probe.frac.string(from:now.addingTimeInterval(-40)),"status":"OBSERVED","processing_slots":4]
+            precondition(Probe.parseHermes(staleEngine,now:now)?.inference==nil)
+            var impossible=data;impossible["inference"]=["observed_at":stamp,"status":"OBSERVED","processing_slots":5,"configured_slots":4]
+            precondition(Probe.parseHermes(impossible,now:now)?.inference==nil)
+            var partial=data;partial["profiles"]=[["read_status":"unavailable"]]
+            precondition(Probe.parseHermes(partial,now:now)?.partial==true)
+            var later=data;later["observed_at"]=Probe.frac.string(from:now.addingTimeInterval(15))
+            later["sessions"]=[["id":"local-fixture","name":"Mission Fixture","profile":"default","source":"gui","status":"started","model":"Qwen4-35B-A3B","output_tokens":90]]
+            let h2=Probe.parseHermes(later,now:now.addingTimeInterval(15))!
+            precondition(abs((Probe.outputRate(previous:h,current:h2,id:"local-fixture") ?? -1)-2)<0.01)
+            precondition(Probe.outputRate(previous:h2,current:h,id:"local-fixture")==nil)
+            var reset=later;reset["sessions"]=[["id":"local-fixture","profile":"default","source":"gui","status":"started","model":"Qwen4-35B-A3B","output_tokens":10]]
+            precondition(Probe.outputRate(previous:h,current:Probe.parseHermes(reset,now:now.addingTimeInterval(15)),id:"local-fixture")==nil)
+            var oldDevice=Metrics();oldDevice.swap=10;oldDevice.observed=now
+            var newDevice=Metrics();newDevice.swap=11;newDevice.observed=now.addingTimeInterval(30)
+            precondition(abs((Probe.swapRate(previous:oldDevice,current:newDevice) ?? -1)-2)<0.01)
             let receipt=Probe.safeReceipt(Metrics())
             precondition(receipt["readOnly"] as? Bool==true && receipt["autoClosingEnabled"] as? Bool==false && receipt["rssOverlapsUnifiedAllocations"] as? Bool==true)
-            print("13 hardware policy fixture checks passed; no process or provider calls")
+            print("24 hardware and AI telemetry fixture checks passed; no process or provider calls")
             return
         }
         if CommandLine.arguments.contains("--readback") {
